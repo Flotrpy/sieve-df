@@ -1,5 +1,5 @@
 use maskfuzz_core::{Engine, Tokenizer};
-use maskfuzz_engines::{LlguidanceEngine, OutlinesEngine};
+use maskfuzz_engines::{LlguidanceEngine, OutlinesEngine, XGrammarEngine};
 use serde_json::{json, Value};
 
 /// Greedy deterministic generation: finish as soon as allowed, otherwise take the
@@ -142,4 +142,39 @@ fn sample_schemas_walk_cleanly_on_both_engines() {
         }
     }
     assert!(n >= 50);
+}
+
+fn xgrammar(tok: &Tokenizer) -> Option<XGrammarEngine> {
+    match XGrammarEngine::new(tok) {
+        Ok(e) => Some(e),
+        Err(e) => {
+            eprintln!("skipping xgrammar test: {e:#} (run scripts/setup_xgrammar.sh)");
+            None
+        }
+    }
+}
+
+#[test]
+fn xgrammar_generates_parseable_json() {
+    let tok = Tokenizer::synthetic();
+    if let Some(e) = xgrammar(&tok) {
+        check(&e, &tok);
+    }
+}
+
+#[test]
+fn xgrammar_mask_fork_and_refusal() {
+    let tok = Tokenizer::synthetic();
+    let Some(e) = xgrammar(&tok) else { return };
+    let schema = json!({"type": "array", "items": {"type": "integer"}});
+    let mut a = e.compile(&schema).unwrap();
+    let m = a.mask().unwrap();
+    assert!(m.contains(b'[' as u32) && !m.contains(b'{' as u32) && !m.contains(tok.eos));
+    a.feed(b'[' as u32).unwrap();
+    let mut b = a.fork().unwrap();
+    b.feed(b']' as u32).unwrap();
+    assert!(b.mask().unwrap().contains(tok.eos));
+    assert!(!a.mask().unwrap().contains(tok.eos));
+    assert!(a.feed(b'x' as u32).is_err());
+    assert!(e.version().starts_with("xgrammar "));
 }
