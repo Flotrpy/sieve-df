@@ -14,6 +14,7 @@ pub mod minimize;
 pub mod mock;
 pub mod replay;
 pub mod shrink;
+pub mod stats;
 pub mod tokenizer;
 pub mod tokenset;
 pub mod validate;
