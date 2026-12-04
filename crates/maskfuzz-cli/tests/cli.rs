@@ -60,3 +60,36 @@ fn replay_reproduces_findings_from_run() {
     assert!(rp.status.success());
     assert!(text.contains("REPRODUCED") && text.contains("0 not reproduced"), "{text}");
 }
+
+#[test]
+fn run_builtin_seeds_and_mutants() {
+    let out = tmp("builtin");
+    let o = Command::new(env!("CARGO_BIN_EXE_maskfuzz"))
+        .args([
+            "run",
+            "--builtin",
+            "--mutants",
+            "1",
+            "--walks",
+            "1",
+            "--engines",
+            "llguidance",
+            "--mode",
+            "single",
+            "--out",
+        ])
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let err = String::from_utf8_lossy(&o.stderr);
+    // 6 example files + 11 MCP tools = 17 seeds, doubled by one mutant each.
+    assert!(err.contains("34 schemas selected"), "{err}");
+}
+
+#[test]
+fn run_without_any_schema_source_fails() {
+    let o = Command::new(env!("CARGO_BIN_EXE_maskfuzz")).args(["run", "--out"]).arg(tmp("none")).output().unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("no schemas selected"));
+}
