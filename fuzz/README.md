@@ -12,8 +12,8 @@ cargo +nightly fuzz run schema_json # raw bytes as a JSON schema
 ```
 
 A run fails (and libFuzzer stores the input in `fuzz/artifacts/`) on an engine panic or on
-a finding of a kind listed in `MASKFUZZ_FUZZ_FAIL_ON` (default `contradiction,dead_end,crash`;
+a finding of a kind listed in `SIEVE_DF_FUZZ_FAIL_ON` (default `contradiction,dead_end,crash`;
 `all` also fails on disagreements and invalid outputs, which currently include known
-upstream bugs). The panic message holds the finding as JSON, ready for `maskfuzz replay`.
+upstream bugs). The panic message holds the finding as JSON, ready for `sieve-df replay`.
 
 Reproduce a stored crash: `cargo +nightly fuzz run walk_diff fuzz/artifacts/walk_diff/<file>`.

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-out/quickstart}"
-bin="cargo run -q --release -p maskfuzz --"
+bin="cargo run -q --release -p sieve-df --"
 
 $bin run --engines llguidance,outlines-core --builtin --mutants 2 --walks 12 --out "$out/run"
 $bin shrink "$out/run/findings.jsonl" --out "$out/shrunk"

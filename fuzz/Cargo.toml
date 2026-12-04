@@ -1,5 +1,5 @@
 [package]
-name = "maskfuzz-fuzz"
+name = "sieve-df-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2021"
@@ -12,9 +12,9 @@ libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 rand = "0.8"
 serde_json = "1"
-maskfuzz-core = { path = "../crates/maskfuzz-core" }
-maskfuzz-engines = { path = "../crates/maskfuzz-engines" }
-maskfuzz-corpus = { path = "../crates/maskfuzz-corpus" }
+sieve-df-core = { path = "../crates/sieve-df-core" }
+sieve-df-engines = { path = "../crates/sieve-df-engines" }
+sieve-df-corpus = { path = "../crates/sieve-df-corpus" }
 
 [[bin]]
 name = "walk_diff"

@@ -829,57 +829,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 
 [[package]]
-name = "maskfuzz"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "maskfuzz-core",
- "maskfuzz-corpus",
- "maskfuzz-engines",
- "rand 0.8.8",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "maskfuzz-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "jsonschema",
- "rand 0.8.8",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "maskfuzz-corpus"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "maskfuzz-core",
- "rand 0.8.8",
- "serde_json",
- "tempfile",
- "ureq",
-]
-
-[[package]]
-name = "maskfuzz-engines"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "llguidance",
- "maskfuzz-core",
- "outlines-core",
- "rand 0.8.8",
- "regex-automata",
- "serde_json",
-]
-
-[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1381,6 +1330,57 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "sieve-df"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "sieve-df-core",
+ "sieve-df-corpus",
+ "sieve-df-engines",
+]
+
+[[package]]
+name = "sieve-df-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "jsonschema",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "sieve-df-corpus"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rand 0.8.8",
+ "serde_json",
+ "sieve-df-core",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
+name = "sieve-df-engines"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "llguidance",
+ "outlines-core",
+ "rand 0.8.8",
+ "regex-automata",
+ "serde_json",
+ "sieve-df-core",
+]
 
 [[package]]
 name = "smallvec"

@@ -1,6 +1,6 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use maskfuzz_fuzz::with_env;
+use sieve_df_fuzz::with_env;
 
 // Raw bytes as a JSON schema: hunts for panics in schema compilation and the first steps of decoding.
 fuzz_target!(|data: &[u8]| {

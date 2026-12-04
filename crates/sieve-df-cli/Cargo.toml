@@ -1,0 +1,22 @@
+[package]
+name = "sieve-df"
+description = "Coverage-guided differential fuzzer for LLM structured-output engines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "sieve-df"
+path = "src/main.rs"
+
+[dependencies]
+sieve-df-engines.workspace = true
+sieve-df-corpus.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+sieve-df-core.workspace = true
+rand.workspace = true
+serde.workspace = true

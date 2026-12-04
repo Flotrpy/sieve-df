@@ -1,6 +1,6 @@
-# Contributing to MaskFuzz
+# Contributing to sieve-df
 
-Thanks for helping. MaskFuzz is small on purpose: every piece is a plain Rust module with
+Thanks for helping. sieve-df is small on purpose: every piece is a plain Rust module with
 tests, and everything it needs is free and open source.
 
 ## Setup
@@ -46,13 +46,13 @@ CI runs the same commands, plus a short fuzz smoke test and the XGrammar bridge 
   heuristic (whitespace policy, unrepresentable floats) is filtered, not reported.
 - **Panics in engines are findings, not crashes.** Wrap engines in `Guarded`; never let a
   third-party panic take the fuzzer down.
-- **Known upstream bugs are pinned** in `crates/maskfuzz-engines/tests/known_bugs.rs`. When a
+- **Known upstream bugs are pinned** in `crates/sieve-df-engines/tests/known_bugs.rs`. When a
   new engine release fixes one, the test fails: update or delete it in the same change that
   bumps the dependency.
 
 ## Adding an engine
 
-1. Implement `maskfuzz_core::Engine` and `Session` in `crates/maskfuzz-engines/src/` (see
+1. Implement `sieve_df_core::Engine` and `Session` in `crates/sieve-df-engines/src/` (see
    `llguidance_engine.rs` for a linked crate and `xgrammar_engine.rs` for a subprocess).
    Convention: the EOS token is in the mask exactly when the output so far is complete.
 2. Register it in `registry.rs` and add it to `ENGINE_NAMES`.
@@ -60,12 +60,12 @@ CI runs the same commands, plus a short fuzz smoke test and the XGrammar bridge 
 
 ## Adding a mutation
 
-Add a variant to `Op` in `crates/maskfuzz-corpus/src/mutate.rs`, implement it in `apply`, and
+Add a variant to `Op` in `crates/sieve-df-corpus/src/mutate.rs`, implement it in `apply`, and
 list it in `ALL_OPS`. The `every_op_keeps_schemas_compilable` test checks that mutants still
 compile with jsonschema-rs and that every op applies to at least one base schema.
 
-## Reporting a bug found by MaskFuzz upstream
+## Reporting a bug found by sieve-df upstream
 
-`maskfuzz shrink` then `maskfuzz report` writes one markdown draft per bug under
+`sieve-df shrink` then `sieve-df report` writes one markdown draft per bug under
 `out/report/issues/`, each with a minimal schema, token path and replay command. Read the
 draft, try the replay, and trim anything that does not apply before filing.

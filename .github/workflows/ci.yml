@@ -43,4 +43,4 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: scripts/setup_xgrammar.sh
-      - run: cargo test -p maskfuzz-engines
+      - run: cargo test -p sieve-df-engines

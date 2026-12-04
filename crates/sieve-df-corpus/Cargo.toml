@@ -1,0 +1,18 @@
+[package]
+name = "sieve-df-corpus"
+description = "Schema corpora for sieve-df: JSON Schema Test Suite, JSONSchemaBench, MCP tools, and a schema mutator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+rand.workspace = true
+ureq = { version = "2", default-features = false, features = ["json"] }
+sieve-df-core.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

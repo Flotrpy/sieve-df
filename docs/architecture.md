@@ -1,6 +1,6 @@
 # Architecture
 
-MaskFuzz checks, at every decoding step, whether a structured-output engine's token mask
+sieve-df checks, at every decoding step, whether a structured-output engine's token mask
 allows exactly the right tokens for a JSON Schema. It needs no model: it loads only a
 `tokenizer.json` and walks token ids.
 
@@ -18,10 +18,10 @@ allows exactly the right tokens for a JSON Schema. It needs no model: it loads o
 
 | Crate | Role |
 |---|---|
-| `maskfuzz-core` | Everything engine-independent: `Tokenizer`, `TokenSet`, the `Engine`/`Session` traits, walks, oracles, completion search, shrinker, reports |
-| `maskfuzz-engines` | Adapters: `llguidance` and `outlines-core` (linked), XGrammar (Python subprocess bridge), registry |
-| `maskfuzz-corpus` | Schema loaders (JSON Schema Test Suite, JSONSchemaBench, MCP tools, files), built-in seeds, mutator |
-| `maskfuzz` (cli) | `run`, `replay`, `shrink`, `report` |
+| `sieve-df-core` | Everything engine-independent: `Tokenizer`, `TokenSet`, the `Engine`/`Session` traits, walks, oracles, completion search, shrinker, reports |
+| `sieve-df-engines` | Adapters: `llguidance` and `outlines-core` (linked), XGrammar (Python subprocess bridge), registry |
+| `sieve-df-corpus` | Schema loaders (JSON Schema Test Suite, JSONSchemaBench, MCP tools, files), built-in seeds, mutator |
+| `sieve-df` (cli) | `run`, `replay`, `shrink`, `report` |
 | `fuzz/` | cargo-fuzz targets (separate workspace, nightly) |
 
 ## The engine abstraction
@@ -89,5 +89,5 @@ inside the bridge, so only `xgrammar`, `numpy`, `pydantic` and `apache-tvm-ffi` 
 
 ## Reproducibility
 
-Every walk is seeded; a finding stores schema, token path and kind, and `maskfuzz replay`
+Every walk is seeded; a finding stores schema, token path and kind, and `sieve-df replay`
 re-runs it. Engine versions are recorded in `stats.json` from the resolved `Cargo.lock`.

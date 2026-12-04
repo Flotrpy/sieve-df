@@ -3,17 +3,17 @@
 //! libFuzzer's coverage feedback comes from llguidance and outlines-core being
 //! compiled with sanitizer coverage, so inputs that reach new engine code are kept.
 //! Engines are *not* panic-guarded here: a panic is a crash libFuzzer will save.
-//! Findings fail the run only for the kinds listed in `MASKFUZZ_FUZZ_FAIL_ON`
+//! Findings fail the run only for the kinds listed in `SIEVE_DF_FUZZ_FAIL_ON`
 //! (default `contradiction,dead_end,crash`; use `all` to include everything).
 
 use arbitrary::Arbitrary;
-use maskfuzz_core::boundary::Weights;
-use maskfuzz_core::completion::Steering;
-use maskfuzz_core::diff::{differential_walk, DiffConfig, DiffTarget};
-use maskfuzz_core::validate::Reference;
-use maskfuzz_core::walk::Target;
-use maskfuzz_core::{walk, Engine, Finding, Tokenizer, WalkConfig};
-use maskfuzz_corpus::mutate::mutate;
+use sieve_df_core::boundary::Weights;
+use sieve_df_core::completion::Steering;
+use sieve_df_core::diff::{differential_walk, DiffConfig, DiffTarget};
+use sieve_df_core::validate::Reference;
+use sieve_df_core::walk::Target;
+use sieve_df_core::{walk, Engine, Finding, Tokenizer, WalkConfig};
+use sieve_df_corpus::mutate::mutate;
 use rand::{rngs::StdRng, SeedableRng};
 use serde_json::Value;
 
@@ -27,8 +27,8 @@ pub struct Env {
 
 fn build_env() -> Env {
     let tok = Tokenizer::synthetic();
-    let engines = maskfuzz_engines::build(&["llguidance".to_string(), "outlines-core".to_string()], &tok).unwrap();
-    let fail_on = std::env::var("MASKFUZZ_FUZZ_FAIL_ON").unwrap_or_else(|_| "contradiction,dead_end,crash".into());
+    let engines = sieve_df_engines::build(&["llguidance".to_string(), "outlines-core".to_string()], &tok).unwrap();
+    let fail_on = std::env::var("SIEVE_DF_FUZZ_FAIL_ON").unwrap_or_else(|_| "contradiction,dead_end,crash".into());
     Env {
         weights: Weights::for_tokenizer(&tok),
         steering: Steering::new(&tok),
@@ -51,7 +51,7 @@ impl Env {
     fn check(&self, findings: &[Finding]) {
         for f in findings {
             if self.fail_on.iter().any(|k| k == "all" || k == f.kind.label()) {
-                panic!("maskfuzz finding: {}", serde_json::to_string(f).unwrap());
+                panic!("sieve-df finding: {}", serde_json::to_string(f).unwrap());
             }
         }
     }
@@ -101,7 +101,7 @@ pub struct FuzzCase {
 
 impl FuzzCase {
     pub fn schema(&self) -> Value {
-        let seeds = maskfuzz_corpus::builtin::seeds();
+        let seeds = sieve_df_corpus::builtin::seeds();
         let base = &seeds[self.base as usize % seeds.len()];
         let mut rng = StdRng::seed_from_u64(self.mutation_seed);
         mutate(&base.schema, (self.mutations % 5) as usize, &mut rng).0

@@ -1,6 +1,6 @@
 <div align="center">
 
-# MaskFuzz
+# sieve-df
 
 **Coverage-guided differential fuzzer for LLM structured-output engines**
 
@@ -8,17 +8,17 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.87%2B-orange.svg?logo=rust)](https://www.rust-lang.org)
 [![Engines](https://img.shields.io/badge/engines-llguidance%20%C2%B7%20outlines--core%20%C2%B7%20XGrammar%20%C2%B7%20llama.cpp-8A2BE2.svg)](#what-it-finds)
-[![No model weights](https://img.shields.io/badge/model%20weights-none%20needed-brightgreen.svg)](#maskfuzz)
-[![Free & open source](https://img.shields.io/badge/cost-%240%20%C2%B7%20no%20API%20keys-success.svg)](#maskfuzz)
+[![No model weights](https://img.shields.io/badge/model%20weights-none%20needed-brightgreen.svg)](#sieve-df)
+[![Free & open source](https://img.shields.io/badge/cost-%240%20%C2%B7%20no%20API%20keys-success.svg)](#sieve-df)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 </div>
 
 ---
 
-## MaskFuzz
+## sieve-df
 
-At every decoding step MaskFuzz checks whether an engine's token mask allows exactly the
+At every decoding step sieve-df checks whether an engine's token mask allows exactly the
 right tokens for a JSON Schema. It needs **no model weights**: it loads an ungated
 `tokenizer.json` (for example a Qwen tokenizer from Hugging Face) and does random token walks
 over the mask, weighted toward boundary tokens such as `":`, `"},{"` and leading-space tokens.
@@ -36,7 +36,7 @@ Everything is free and open source; nothing needs an account, API key or card.
 
 1. **Contradictions** – the mask allows a token, but the engine rejects it when it is fed.
 2. **Dead ends** – an allowed token leads to a state with an empty mask that cannot finish.
-3. **Disagreements** – two engines differ on one token. To decide who is right MaskFuzz tries to
+3. **Disagreements** – two engines differ on one token. To decide who is right sieve-df tries to
    finish the output and validates it with [jsonschema-rs](https://github.com/Stranger6667/jsonschema):
    a valid finish means the *blocking* engine is too strict; if none can be produced, the
    *allowing* engine is too loose.
@@ -60,7 +60,7 @@ scripts/fetch_tokenizer.sh        # Qwen2.5 tokenizer.json -> data/tokenizers/qw
 scripts/setup_xgrammar.sh         # optional: .venv with XGrammar (no torch needed)
 scripts/fetch_corpora.sh          # optional: JSON Schema Test Suite + JSONSchemaBench
 
-target/release/maskfuzz run \
+target/release/sieve-df run \
   --tokenizer data/tokenizers/qwen2.5.json \
   --engines llguidance,outlines-core,xgrammar \
   --builtin --mcp examples/mcp \
@@ -73,11 +73,11 @@ target/release/maskfuzz run \
 
 | Command | Purpose |
 |---|---|
-| `maskfuzz run` | fuzz: random walks (`--mode single\|differential\|both`) over the selected schemas; writes `findings.jsonl`, `findings/*.json`, `stats.json` |
-| `maskfuzz replay <findings>` | re-run saved findings and report whether they still reproduce |
-| `maskfuzz shrink <findings>` | reduce findings to a minimal schema + token path, deduplicated into unique bugs (`minimized.jsonl`) |
-| `maskfuzz report --minimized …` | write one markdown issue draft per bug, `results.md/csv` and `index.md` |
-| `maskfuzz bench` | compile and mask-computation latency per engine |
+| `sieve-df run` | fuzz: random walks (`--mode single\|differential\|both`) over the selected schemas; writes `findings.jsonl`, `findings/*.json`, `stats.json` |
+| `sieve-df replay <findings>` | re-run saved findings and report whether they still reproduce |
+| `sieve-df shrink <findings>` | reduce findings to a minimal schema + token path, deduplicated into unique bugs (`minimized.jsonl`) |
+| `sieve-df report --minimized …` | write one markdown issue draft per bug, `results.md/csv` and `index.md` |
+| `sieve-df bench` | compile and mask-computation latency per engine |
 
 Schema sources for `run` and `bench`: `--schemas` (files/dirs), `--mcp` (MCP tool definitions),
 `--suite` (JSON Schema Test Suite), `--bench` (JSONSchemaBench), `--builtin`, plus `--mutants N`
