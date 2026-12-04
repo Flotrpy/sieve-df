@@ -32,6 +32,8 @@ over the mask, weighted toward boundary tokens such as `":`, `"},{"` and leading
 
 Everything is free and open source; nothing needs an account, API key or card.
 
+![sieve-df](docs/images/01-hero.png)
+
 ## What it finds
 
 1. **Contradictions** – the mask allows a token, but the engine rejects it when it is fed.
@@ -91,6 +93,7 @@ with libFuzzer's coverage feedback; see [fuzz/README.md](fuzz/README.md).
 
 ## Documentation
 
+- [docs/social/posts.md](docs/social/posts.md) – post copy and the image guide
 - [docs/findings.md](docs/findings.md) – bugs found so far, each pinned by a test
 - [docs/architecture.md](docs/architecture.md) – design, oracles, bridge protocol
 - [CONTRIBUTING.md](CONTRIBUTING.md) – setup, rules, adding engines and mutations

@@ -11,6 +11,7 @@ Needs only matplotlib. Dark surface and series colours come from a palette valid
 for colour-vision deficiency (blue, orange, aqua, yellow; one fixed colour per engine).
 """
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -231,12 +232,13 @@ def latency(bench, out, vocab_note):
     ax.set_yticklabels(engines, color=TEXT, fontsize=13)
     ax.invert_yaxis()
     lo = min(bench[e]["mask_us_p50"] for e in engines) / 3
-    hi = max(bench[e]["mask_us_p95"] for e in engines) * 40
+    hi = max(bench[e]["mask_us_p95"] for e in engines) * 25
     ax.set_xlim(lo, hi)
     ax.set_ylim(len(engines) - 0.5, -0.5)
-    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g} \u00b5s"))
+    ax.xaxis.set_major_locator(matplotlib.ticker.FixedLocator([1, 10, 100, 1e3, 1e4, 1e5]))
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g} \u00b5s" if v < 1e3 else f"{v / 1e3:g} ms"))
     ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-    ax.set_xlabel("microseconds (log scale)", color=TEXT2, fontsize=11)
+    ax.set_xlabel("time per mask (log scale)", color=TEXT2, fontsize=11)
     footer(fig)
     save(fig, out, "05-latency.png")
 
@@ -319,11 +321,14 @@ def terminal(run, out):
     for cmd, f in (("sieve-df run --engines llguidance,outlines-core,xgrammar --builtin --mutants 4", "run.txt"), ("sieve-df shrink out/run/findings.jsonl --per-group 3", "shrink.txt")):
         fp = base / f
         if fp.exists():
-            parts.append((cmd, [l.rstrip() for l in fp.read_text().splitlines() if l.strip()][-6:]))
+            lines = [re.sub(r"\(/[^)]*/(minimized\.jsonl)\)", r"(out/shrunk/\1)", l.rstrip()) for l in fp.read_text().splitlines() if l.strip()]
+            parts.append((cmd, lines[-6:]))
     if not parts:
         return
     fig = canvas()
-    fig.patches.append(FancyBboxPatch((0.05, 0.1), 0.9, 0.8, boxstyle="round,pad=0,rounding_size=0.012", transform=fig.transFigure, facecolor="#111111", edgecolor="#2e2e2e", figure=fig))
+    rows = sum(1 + len(lines) for _, lines in parts)
+    bottom = max(0.1, 0.80 - 0.055 * len(parts) - 0.045 * (rows - len(parts)) - 0.04 * len(parts) - 0.02)
+    fig.patches.append(FancyBboxPatch((0.05, bottom), 0.9, 0.9 - bottom, boxstyle="round,pad=0,rounding_size=0.012", transform=fig.transFigure, facecolor="#111111", edgecolor="#2e2e2e", figure=fig))
     for i, c in enumerate(["#ec4647", "#f2a600", "#0aac23"]):
         fig.text(0.07 + i * 0.022, 0.865, "\u25cf", color=c, fontsize=16, va="center")
     fig.text(0.5, 0.865, "sieve-df", color=TEXT2, fontsize=12, ha="center", va="center")
