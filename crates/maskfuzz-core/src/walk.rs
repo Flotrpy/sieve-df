@@ -313,11 +313,7 @@ mod tests {
     #[test]
     fn dead_end_found_by_probing_and_by_walking() {
         // Token 2 is accepted but leads to a state with no way out.
-        let states = vec![
-            st(&[1, 2], &[(1, 1), (2, 2)], false),
-            st(&[], &[], true),
-            st(&[], &[], false),
-        ];
+        let states = vec![st(&[1, 2], &[(1, 1), (2, 2)], false), st(&[], &[], true), st(&[], &[], false)];
         let (tok, eng, w) = setup(states);
         let mut walked = 0;
         for seed in 0..30 {
