@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["crates/maskfuzz-core", "crates/maskfuzz-engines", "crates/maskfuzz-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["florpty"]
+repository = "https://github.com/Flotrpy/sieve-df"
+rust-version = "1.87"
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+clap = { version = "4", features = ["derive"] }
+maskfuzz-core = { path = "crates/maskfuzz-core" }
+maskfuzz-engines = { path = "crates/maskfuzz-engines" }
+
+[profile.release]
+debug = 1

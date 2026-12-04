@@ -1,0 +1,13 @@
+[package]
+name = "maskfuzz-engines"
+description = "Engine adapters for MaskFuzz (llguidance, outlines-core, XGrammar bridge)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+maskfuzz-core.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
