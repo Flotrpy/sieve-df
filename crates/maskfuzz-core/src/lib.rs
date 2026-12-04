@@ -11,6 +11,7 @@ pub mod guard;
 pub mod jsonlex;
 pub mod mock;
 pub mod replay;
+pub mod shrink;
 pub mod tokenizer;
 pub mod tokenset;
 pub mod validate;
