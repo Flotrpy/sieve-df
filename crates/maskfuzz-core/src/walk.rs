@@ -198,6 +198,20 @@ mod tests {
     }
 
     #[test]
+    fn same_seed_gives_same_walk() {
+        let (tok, eng, w) = setup(vec![
+            st(&[1, 2, 3], &[(1, 1), (2, 1), (3, 1)], false),
+            st(&[1, 2, 3], &[(1, 0), (2, 1), (3, 1)], true),
+        ]);
+        let run = |seed| {
+            let mut rng = StdRng::seed_from_u64(seed);
+            walk(&eng, &tok, &w, &json!({}), &WalkConfig::default(), &mut rng).path
+        };
+        assert_eq!(run(11), run(11));
+        assert!((0..8).map(run).collect::<std::collections::HashSet<_>>().len() > 1, "different seeds should differ");
+    }
+
+    #[test]
     fn step_budget_is_respected() {
         let (tok, eng, w) = setup(vec![st(&[1], &[(1, 0)], false)]);
         let mut rng = StdRng::seed_from_u64(0);
