@@ -1,0 +1,9 @@
+/target
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/data/tokenizers/*.json
+/out
+*.swp
+.venv/
+__pycache__/
