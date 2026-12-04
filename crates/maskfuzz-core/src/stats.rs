@@ -19,6 +19,7 @@ pub struct FeatureCount {
 pub struct EngineStats {
     pub version: String,
     pub walks: usize,
+    pub finished: usize,
     pub schemas_tested: usize,
     pub schemas_rejected: usize,
     pub by_feature: BTreeMap<String, FeatureCount>,

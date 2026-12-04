@@ -1,6 +1,6 @@
 //! `maskfuzz run`: random walks + oracles over schemas and engines.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -10,6 +10,7 @@ use maskfuzz_core::boundary::Weights;
 use maskfuzz_core::completion::Steering;
 use maskfuzz_core::diff::{differential_walk, DiffConfig, DiffTarget};
 use maskfuzz_core::guard::{silence_panics, Guarded};
+use maskfuzz_core::stats::RunStats;
 use maskfuzz_core::validate::Reference;
 use maskfuzz_core::walk::{Oracles, Target};
 use maskfuzz_core::{walk, Engine, Finding, Tokenizer, WalkConfig, WalkEnd};
@@ -73,14 +74,6 @@ pub fn load_tokenizer(spec: &str, eos: Option<&str>) -> Result<Tokenizer> {
     }
 }
 
-#[derive(Default)]
-struct Stats {
-    walks: usize,
-    finished: usize,
-    rejected_schemas: usize,
-    by_kind: BTreeMap<&'static str, usize>,
-}
-
 pub fn parse_oracles(names: &[String]) -> Result<Oracles> {
     let mut o = Oracles { contradiction: false, dead_end: false, validity: false };
     for n in names {
@@ -126,7 +119,11 @@ pub fn run(args: RunArgs) -> Result<()> {
         oracles: parse_oracles(&args.oracles)?,
     };
 
-    let mut rec = Recorder { sink, out: args.out.clone(), seen: HashSet::new(), stats: BTreeMap::new() };
+    let mut rec =
+        Recorder { sink, out: args.out.clone(), seen: HashSet::new(), stats: RunStats::new(&tok.name, args.seed) };
+    for e in &engines {
+        rec.stats.engine(e.name()).version = e.version();
+    }
     let single = matches!(args.mode.as_str(), "single" | "both");
     let differential = matches!(args.mode.as_str(), "differential" | "both") && engines.len() >= 2;
     for (si, s) in schemas.iter().enumerate() {
@@ -144,20 +141,21 @@ pub fn run(args: RunArgs) -> Result<()> {
                         steering: Some(&steering),
                     };
                     let r = walk(&target, &cfg, &mut rng);
-                    let st = rec.stats.entry(engine.name().to_string()).or_default();
-                    if r.end == WalkEnd::TimedOut {
-                        st.rejected_schemas += 1;
-                        eprintln!("[{}] {}: timed out", engine.name(), s.label());
+                    if matches!(r.end, WalkEnd::TimedOut | WalkEnd::EngineError(_)) {
+                        match &r.end {
+                            WalkEnd::EngineError(e) => eprintln!("[{}] {}: {}", engine.name(), s.label(), e),
+                            _ => eprintln!("[{}] {}: timed out", engine.name(), s.label()),
+                        }
+                        rec.stats.engine(engine.name()).schemas_rejected += 1;
                         for f in r.findings {
                             rec.record(f)?;
                         }
                         break;
                     }
-                    if let WalkEnd::EngineError(e) = &r.end {
-                        eprintln!("[{}] {}: {}", engine.name(), s.label(), e);
-                        st.rejected_schemas += 1;
-                        break;
+                    if w == 0 {
+                        rec.stats.record_schema(engine.name(), &s.schema);
                     }
+                    let st = rec.stats.engine(engine.name());
                     st.walks += 1;
                     if r.end == WalkEnd::Finished {
                         st.finished += 1;
@@ -170,6 +168,10 @@ pub fn run(args: RunArgs) -> Result<()> {
                         rec.record(f)?;
                     }
                 }
+            }
+        } else {
+            for engine in &engines {
+                rec.stats.record_schema(engine.name(), &s.schema);
             }
         }
         if differential {
@@ -184,15 +186,12 @@ pub fn run(args: RunArgs) -> Result<()> {
                     reference: &reference,
                     schema: &s.schema,
                 };
-                let r = differential_walk(
-                    &target,
-                    &DiffConfig {
-                        max_steps: args.steps,
-                        ignore_structural_whitespace: !args.include_whitespace,
-                        ..Default::default()
-                    },
-                    &mut rng,
-                );
+                let dcfg = DiffConfig {
+                    max_steps: args.steps,
+                    ignore_structural_whitespace: !args.include_whitespace,
+                    ..Default::default()
+                };
+                let r = differential_walk(&target, &dcfg, &mut rng);
                 if args.verbose {
                     let text = maskfuzz_core::finding::path_text(&tok, &r.path);
                     println!("[diff] {} walk {w}: {:?} {:?}", s.label(), r.end, text);
@@ -204,6 +203,7 @@ pub fn run(args: RunArgs) -> Result<()> {
         }
     }
 
+    std::fs::write(args.out.join("stats.json"), serde_json::to_string_pretty(&rec.stats)?)?;
     println!(
         "{:<14} {:>6} {:>9} {:>8} {:>13} {:>9} {:>6} {:>8} {:>10} {:>9}",
         "engine",
@@ -217,14 +217,14 @@ pub fn run(args: RunArgs) -> Result<()> {
         "too_strict",
         "too_loose"
     );
-    for (name, s) in &rec.stats {
+    for (name, s) in &rec.stats.engines {
         let k = |l: &str| s.by_kind.get(l).copied().unwrap_or(0);
         println!(
             "{:<14} {:>6} {:>9} {:>8} {:>13} {:>9} {:>6} {:>8} {:>10} {:>9}",
             name,
             s.walks,
             s.finished,
-            s.rejected_schemas,
+            s.schemas_rejected,
             k("contradiction"),
             k("dead_end"),
             k("crash") + k("hang"),
@@ -240,7 +240,7 @@ struct Recorder {
     sink: std::fs::File,
     out: PathBuf,
     seen: HashSet<String>,
-    stats: BTreeMap<String, Stats>,
+    stats: RunStats,
 }
 
 impl Recorder {
@@ -248,7 +248,7 @@ impl Recorder {
         if !self.seen.insert(f.fingerprint()) {
             return Ok(());
         }
-        *self.stats.entry(f.engine.clone()).or_default().by_kind.entry(f.kind.label()).or_default() += 1;
+        self.stats.record_finding(&f.engine, f.kind.label(), &f.schema);
         writeln!(self.sink, "{}", serde_json::to_string(&f)?)?;
         let file = self.out.join("findings").join(format!("{}.json", finding_id(&f)));
         std::fs::write(file, serde_json::to_string_pretty(&f)?)?;
