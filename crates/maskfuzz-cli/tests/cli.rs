@@ -39,3 +39,24 @@ fn unknown_engine_fails_with_a_clear_message() {
     assert!(!o.status.success());
     assert!(String::from_utf8_lossy(&o.stderr).contains("unknown engine"));
 }
+
+#[test]
+fn replay_reproduces_findings_from_run() {
+    // The synthetic vocabulary reliably triggers outlines-core's unescaped-key bug.
+    let out = tmp("replay");
+    let bin = env!("CARGO_BIN_EXE_maskfuzz");
+    let run = Command::new(bin)
+        .args(["run", "--engines", "outlines-core", "--walks", "40", "--schemas"])
+        .arg(examples().join("escaped_keys.json"))
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(run.status.success());
+    let jsonl = out.join("findings.jsonl");
+    assert!(std::fs::metadata(&jsonl).unwrap().len() > 0, "expected at least one finding");
+    let rp = Command::new(bin).arg("replay").arg(&jsonl).output().unwrap();
+    let text = String::from_utf8_lossy(&rp.stdout);
+    assert!(rp.status.success());
+    assert!(text.contains("REPRODUCED") && text.contains("0 not reproduced"), "{text}");
+}
