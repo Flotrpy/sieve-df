@@ -10,6 +10,7 @@ pub mod features;
 pub mod finding;
 pub mod guard;
 pub mod jsonlex;
+pub mod minimize;
 pub mod mock;
 pub mod replay;
 pub mod shrink;
