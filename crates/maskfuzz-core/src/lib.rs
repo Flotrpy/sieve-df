@@ -8,6 +8,7 @@ pub mod mock;
 pub mod replay;
 pub mod tokenizer;
 pub mod tokenset;
+pub mod validate;
 pub mod walk;
 
 pub use engine::{Engine, Session};

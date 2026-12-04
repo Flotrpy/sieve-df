@@ -13,3 +13,4 @@ thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rand.workspace = true
+jsonschema = { version = "0.64", default-features = false }
