@@ -6,6 +6,7 @@ pub mod confirm;
 pub mod diff;
 pub mod engine;
 pub mod error;
+pub mod features;
 pub mod finding;
 pub mod guard;
 pub mod jsonlex;
