@@ -22,6 +22,9 @@ pub struct DiffConfig {
     pub diff_bias: f64,
     /// Disputed tokens arbitrated per step.
     pub max_disputes_per_step: usize,
+    /// Skip disputes over tokens that place insignificant whitespace outside strings:
+    /// how much whitespace an engine permits is policy, not a bug.
+    pub ignore_structural_whitespace: bool,
     pub completion: CompletionConfig,
 }
 
@@ -32,6 +35,7 @@ impl Default for DiffConfig {
             eos_bias: 0.4,
             diff_bias: 0.25,
             max_disputes_per_step: 2,
+            ignore_structural_whitespace: true,
             completion: CompletionConfig::default(),
         }
     }
@@ -218,7 +222,15 @@ pub fn differential_walk<R: Rng>(t: &DiffTarget, cfg: &DiffConfig, rng: &mut R) 
             if diff.contains(t.tok.eos) && !picks.contains(&t.tok.eos) {
                 picks.push(t.tok.eos);
             }
+            let prefix_bytes = path_bytes(t.tok, &path);
             for token in picks {
+                if cfg.ignore_structural_whitespace
+                    && t.tok
+                        .text_bytes(token)
+                        .is_some_and(|b| crate::jsonlex::uses_structural_whitespace(&prefix_bytes, b))
+                {
+                    continue;
+                }
                 let allow: Vec<usize> = (0..lanes.len()).filter(|i| masks[*i].contains(token)).collect();
                 let block: Vec<usize> = (0..lanes.len()).filter(|i| !masks[*i].contains(token)).collect();
                 let sessions: Vec<&dyn Session> = allow.iter().map(|i| lanes[*i].session.as_ref()).collect();

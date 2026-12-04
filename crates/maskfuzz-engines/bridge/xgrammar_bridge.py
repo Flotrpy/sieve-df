@@ -60,7 +60,8 @@ def new_session(matcher):
 
 
 def op_compile(req):
-    compiled = state["compiler"].compile_json_schema(req["schema"])
+    # strict_mode=False follows the JSON Schema spec (additional properties allowed by default).
+    compiled = state["compiler"].compile_json_schema(req["schema"], strict_mode=False)
     return {"sid": new_session(xgr.GrammarMatcher(compiled))}
 
 
