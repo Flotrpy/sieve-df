@@ -1,0 +1,86 @@
+use maskfuzz_core::{Engine, Tokenizer};
+use maskfuzz_engines::{LlguidanceEngine, OutlinesEngine};
+use serde_json::{json, Value};
+
+/// Greedy deterministic generation: finish as soon as allowed, otherwise take the
+/// token that starts with a closing character, else the lowest-id non-whitespace token. Returns the produced text, or None if stuck.
+fn generate(engine: &dyn Engine, tok: &Tokenizer, schema: &Value) -> Option<String> {
+    let mut s = engine.compile(schema).expect("compile");
+    let mut out = Vec::new();
+    for _ in 0..300 {
+        let mask = s.mask().expect("mask");
+        if mask.contains(tok.eos) {
+            return Some(String::from_utf8_lossy(&out).into_owned());
+        }
+        let usable = |t: &u32| tok.text_bytes(*t).is_some_and(|b| !b.iter().all(|c| c.is_ascii_whitespace()));
+        let closes = |t: &u32| matches!(tok.text_bytes(*t), Some([b']' | b'}' | b'"', ..]));
+        let next = mask.iter().filter(usable).find(closes).or_else(|| mask.iter().find(usable))?;
+        s.feed(next).expect("feed of an allowed token");
+        out.extend_from_slice(tok.text_bytes(next).unwrap());
+    }
+    None
+}
+
+fn schemas() -> Vec<Value> {
+    vec![
+        json!({"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]}),
+        json!({"type": "array", "items": {"type": "boolean"}, "minItems": 1}),
+        json!({"enum": ["red", "green", "blue"]}),
+        json!({"type": "object", "properties": {"name": {"type": "string"}, "ok": {"type": "boolean"}}, "required": ["name", "ok"]}),
+    ]
+}
+
+fn check(engine: &dyn Engine, tok: &Tokenizer) {
+    for schema in schemas() {
+        let text = generate(engine, tok, &schema).unwrap_or_else(|| panic!("{} got stuck on {schema}", engine.name()));
+        serde_json::from_str::<Value>(&text).unwrap_or_else(|e| panic!("{}: {text:?} is not JSON ({e})", engine.name()));
+    }
+}
+
+#[test]
+fn llguidance_generates_parseable_json() {
+    let tok = Tokenizer::synthetic();
+    check(&LlguidanceEngine::new(&tok).unwrap(), &tok);
+}
+
+#[test]
+fn outlines_generates_parseable_json() {
+    let tok = Tokenizer::synthetic();
+    check(&OutlinesEngine::new(&tok).unwrap(), &tok);
+}
+
+#[test]
+fn initial_mask_only_allows_object_start() {
+    let tok = Tokenizer::synthetic();
+    let schema = json!({"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]});
+    let engines: Vec<Box<dyn Engine>> = vec![Box::new(LlguidanceEngine::new(&tok).unwrap()), Box::new(OutlinesEngine::new(&tok).unwrap())];
+    for e in engines {
+        let mask = e.compile(&schema).unwrap().mask().unwrap();
+        assert!(mask.contains(b'{' as u32), "{}: `{{` must be allowed", e.name());
+        assert!(!mask.contains(b'[' as u32), "{}: `[` must not be allowed", e.name());
+        assert!(!mask.contains(tok.eos), "{}: cannot finish before output starts", e.name());
+    }
+}
+
+#[test]
+fn fork_is_independent() {
+    let tok = Tokenizer::synthetic();
+    let schema = json!({"type": "array", "items": {"type": "integer"}});
+    let e = LlguidanceEngine::new(&tok).unwrap();
+    let mut a = e.compile(&schema).unwrap();
+    a.feed(b'[' as u32).unwrap();
+    let mut b = a.fork().unwrap();
+    b.feed(b']' as u32).unwrap();
+    assert!(b.mask().unwrap().contains(tok.eos));
+    assert!(!a.mask().unwrap().contains(tok.eos), "forking must not advance the parent");
+}
+
+#[test]
+fn feeding_a_disallowed_token_is_an_error() {
+    let tok = Tokenizer::synthetic();
+    let schema = json!({"type": "boolean"});
+    for e in [Box::new(LlguidanceEngine::new(&tok).unwrap()) as Box<dyn Engine>, Box::new(OutlinesEngine::new(&tok).unwrap())] {
+        let mut s = e.compile(&schema).unwrap();
+        assert!(s.feed(b'7' as u32).is_err(), "{}", e.name());
+    }
+}
