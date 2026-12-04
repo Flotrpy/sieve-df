@@ -1,5 +1,6 @@
 //! Core building blocks of MaskFuzz.
 
+pub mod boundary;
 pub mod engine;
 pub mod error;
 pub mod tokenizer;
