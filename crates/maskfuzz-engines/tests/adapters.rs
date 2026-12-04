@@ -108,6 +108,7 @@ fn both_engines_work_with_real_qwen_vocab() {
 #[test]
 fn sample_schemas_walk_cleanly_on_both_engines() {
     use maskfuzz_core::boundary::Weights;
+    use maskfuzz_core::walk::Target;
     use maskfuzz_core::{walk, WalkConfig, WalkEnd};
     use rand::{rngs::StdRng, SeedableRng};
 
@@ -122,7 +123,11 @@ fn sample_schemas_walk_cleanly_on_both_engines() {
         for e in &engines {
             for seed in 0..5 {
                 let mut rng = StdRng::seed_from_u64(seed);
-                let r = walk(e.as_ref(), &tok, &weights, &schema, &WalkConfig::default(), &mut rng);
+                let r = walk(
+                    &Target { engine: e.as_ref(), tok: &tok, weights: &weights, schema: &schema, reference: None },
+                    &WalkConfig::default(),
+                    &mut rng,
+                );
                 assert!(r.findings.is_empty(), "{}: {:?}", e.name(), r.findings);
                 assert!(!matches!(r.end, WalkEnd::EngineError(_)), "{}: {:?}", e.name(), r.end);
                 n += 1;

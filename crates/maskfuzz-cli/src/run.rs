@@ -7,7 +7,10 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Args;
 use maskfuzz_core::boundary::Weights;
-use maskfuzz_core::{walk, Tokenizer, WalkConfig, WalkEnd};
+use maskfuzz_core::guard::{silence_panics, Guarded};
+use maskfuzz_core::validate::Reference;
+use maskfuzz_core::walk::{Oracles, Target};
+use maskfuzz_core::{walk, Engine, Finding, Tokenizer, WalkConfig, WalkEnd};
 use rand::{rngs::StdRng, SeedableRng};
 
 use crate::schemas;
@@ -38,13 +41,16 @@ pub struct RunArgs {
     /// Probability of finishing when EOS is allowed.
     #[arg(long, default_value_t = 0.5)]
     pub eos_bias: f64,
+    /// Oracles to run: contradiction, dead-end, validity.
+    #[arg(long, value_delimiter = ',', default_value = "contradiction,dead-end,validity")]
+    pub oracles: Vec<String>,
     /// RNG seed.
     #[arg(long, default_value_t = 0)]
     pub seed: u64,
     /// Print every walk (engine, schema, end state, produced text).
     #[arg(long)]
     pub verbose: bool,
-    /// Output directory (findings.jsonl is written here).
+    /// Output directory (findings.jsonl and findings/*.json are written here).
     #[arg(long, default_value = "out")]
     pub out: PathBuf,
 }
@@ -62,46 +68,74 @@ struct Stats {
     walks: usize,
     finished: usize,
     rejected_schemas: usize,
-    empty_mask: usize,
-    findings: usize,
+    by_kind: BTreeMap<&'static str, usize>,
+}
+
+pub fn parse_oracles(names: &[String]) -> Result<Oracles> {
+    let mut o = Oracles { contradiction: false, dead_end: false, validity: false };
+    for n in names {
+        match n.as_str() {
+            "contradiction" => o.contradiction = true,
+            "dead-end" => o.dead_end = true,
+            "validity" => o.validity = true,
+            other => anyhow::bail!("unknown oracle {other:?}; available: contradiction, dead-end, validity"),
+        }
+    }
+    Ok(o)
+}
+
+fn finding_id(f: &Finding) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    f.fingerprint().hash(&mut h);
+    format!("{}-{}-{:016x}", f.engine, f.kind.label(), h.finish())
 }
 
 pub fn run(args: RunArgs) -> Result<()> {
+    silence_panics();
     let tok = load_tokenizer(&args.tokenizer, args.eos.as_deref())?;
     let weights = Weights::for_tokenizer(&tok);
-    let engines = maskfuzz_engines::build(&args.engines, &tok)?;
+    let engines: Vec<Guarded> = maskfuzz_engines::build(&args.engines, &tok)?.into_iter().map(Guarded).collect();
     let schemas = schemas::load(&args.schemas)?;
-    std::fs::create_dir_all(&args.out)?;
+    std::fs::create_dir_all(args.out.join("findings"))?;
     let mut sink = std::fs::File::create(args.out.join("findings.jsonl")).context("creating findings.jsonl")?;
-    let cfg = WalkConfig { max_steps: args.steps, probes: args.probes, eos_bias: args.eos_bias };
+    let cfg = WalkConfig {
+        max_steps: args.steps,
+        probes: args.probes,
+        eos_bias: args.eos_bias,
+        oracles: parse_oracles(&args.oracles)?,
+    };
 
     let mut stats: BTreeMap<String, Stats> = BTreeMap::new();
     let mut seen = HashSet::new();
     for (si, s) in schemas.iter().enumerate() {
+        let reference = Reference::new(&s.schema);
         for engine in &engines {
             let st = stats.entry(engine.name().to_string()).or_default();
             for w in 0..args.walks {
                 let mut rng = StdRng::seed_from_u64(args.seed ^ ((si as u64) << 32) ^ w as u64);
-                let r = walk(engine.as_ref(), &tok, &weights, &s.schema, &cfg, &mut rng);
+                let target =
+                    Target { engine, tok: &tok, weights: &weights, schema: &s.schema, reference: Some(&reference) };
+                let r = walk(&target, &cfg, &mut rng);
                 if let WalkEnd::EngineError(e) = &r.end {
                     eprintln!("[{}] {}: {}", engine.name(), s.name, e);
                     st.rejected_schemas += 1;
                     break;
                 }
                 st.walks += 1;
+                if r.end == WalkEnd::Finished {
+                    st.finished += 1;
+                }
                 if args.verbose {
                     let text = maskfuzz_core::finding::path_text(&tok, &r.path);
                     println!("[{}] {} walk {w}: {:?} {:?}", engine.name(), s.name, r.end, text);
                 }
-                match r.end {
-                    WalkEnd::Finished => st.finished += 1,
-                    WalkEnd::EmptyMask => st.empty_mask += 1,
-                    _ => {}
-                }
                 for f in r.findings {
                     if seen.insert(f.fingerprint()) {
-                        st.findings += 1;
+                        *st.by_kind.entry(f.kind.label()).or_default() += 1;
                         writeln!(sink, "{}", serde_json::to_string(&f)?)?;
+                        let file = args.out.join("findings").join(format!("{}.json", finding_id(&f)));
+                        std::fs::write(file, serde_json::to_string_pretty(&f)?)?;
                     }
                 }
             }
@@ -109,13 +143,21 @@ pub fn run(args: RunArgs) -> Result<()> {
     }
 
     println!(
-        "{:<14} {:>7} {:>9} {:>9} {:>10} {:>9}",
-        "engine", "walks", "finished", "rejected", "empty-mask", "findings"
+        "{:<14} {:>6} {:>9} {:>8} {:>13} {:>9} {:>6} {:>8}",
+        "engine", "walks", "finished", "rejected", "contradiction", "dead_end", "crash", "invalid"
     );
     for (name, s) in &stats {
+        let k = |l: &str| s.by_kind.get(l).copied().unwrap_or(0);
         println!(
-            "{:<14} {:>7} {:>9} {:>9} {:>10} {:>9}",
-            name, s.walks, s.finished, s.rejected_schemas, s.empty_mask, s.findings
+            "{:<14} {:>6} {:>9} {:>8} {:>13} {:>9} {:>6} {:>8}",
+            name,
+            s.walks,
+            s.finished,
+            s.rejected_schemas,
+            k("contradiction"),
+            k("dead_end"),
+            k("crash"),
+            k("invalid_output")
         );
     }
     Ok(())
