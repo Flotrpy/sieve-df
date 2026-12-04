@@ -547,6 +547,7 @@ dependencies = [
  "clap",
  "maskfuzz-core",
  "maskfuzz-engines",
+ "rand 0.8.8",
  "serde_json",
 ]
 
