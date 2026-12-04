@@ -8,6 +8,7 @@ pub mod engine;
 pub mod error;
 pub mod finding;
 pub mod guard;
+pub mod jsonlex;
 pub mod mock;
 pub mod replay;
 pub mod tokenizer;
