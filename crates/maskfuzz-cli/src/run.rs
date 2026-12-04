@@ -51,6 +51,9 @@ pub struct RunArgs {
     /// Also arbitrate disputes about insignificant whitespace (normally policy, not bugs).
     #[arg(long)]
     pub include_whitespace: bool,
+    /// Per-schema compile limit in seconds for engines that compile eagerly (outlines-core).
+    #[arg(long, default_value_t = 10)]
+    pub compile_timeout_secs: u64,
     /// RNG seed.
     #[arg(long, default_value_t = 0)]
     pub seed: u64,
@@ -103,7 +106,14 @@ pub fn run(args: RunArgs) -> Result<()> {
     let tok = load_tokenizer(&args.tokenizer, args.eos.as_deref())?;
     let weights = Weights::for_tokenizer(&tok);
     let steering = Steering::new(&tok);
-    let engines: Vec<Guarded> = maskfuzz_engines::build(&args.engines, &tok)?.into_iter().map(Guarded).collect();
+    let engines: Vec<Guarded> = maskfuzz_engines::build_with(
+        &args.engines,
+        &tok,
+        &maskfuzz_engines::BuildOptions { compile_timeout: std::time::Duration::from_secs(args.compile_timeout_secs) },
+    )?
+    .into_iter()
+    .map(Guarded)
+    .collect();
     let schemas = schemas::load(&args.corpus, args.seed)?;
     anyhow::ensure!(!schemas.is_empty(), "no schemas selected");
     eprintln!("{} schemas selected", schemas.len());
@@ -135,6 +145,14 @@ pub fn run(args: RunArgs) -> Result<()> {
                     };
                     let r = walk(&target, &cfg, &mut rng);
                     let st = rec.stats.entry(engine.name().to_string()).or_default();
+                    if r.end == WalkEnd::TimedOut {
+                        st.rejected_schemas += 1;
+                        eprintln!("[{}] {}: timed out", engine.name(), s.label());
+                        for f in r.findings {
+                            rec.record(f)?;
+                        }
+                        break;
+                    }
                     if let WalkEnd::EngineError(e) = &r.end {
                         eprintln!("[{}] {}: {}", engine.name(), s.label(), e);
                         st.rejected_schemas += 1;
@@ -209,7 +227,7 @@ pub fn run(args: RunArgs) -> Result<()> {
             s.rejected_schemas,
             k("contradiction"),
             k("dead_end"),
-            k("crash"),
+            k("crash") + k("hang"),
             k("invalid_output"),
             k("too_strict"),
             k("too_loose")
