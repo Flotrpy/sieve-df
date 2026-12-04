@@ -124,7 +124,14 @@ fn sample_schemas_walk_cleanly_on_both_engines() {
             for seed in 0..5 {
                 let mut rng = StdRng::seed_from_u64(seed);
                 let r = walk(
-                    &Target { engine: e.as_ref(), tok: &tok, weights: &weights, schema: &schema, reference: None },
+                    &Target {
+                        engine: e.as_ref(),
+                        tok: &tok,
+                        weights: &weights,
+                        schema: &schema,
+                        reference: None,
+                        steering: None,
+                    },
                     &WalkConfig::default(),
                     &mut rng,
                 );

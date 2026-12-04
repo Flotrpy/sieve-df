@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Args;
 use maskfuzz_core::boundary::Weights;
+use maskfuzz_core::completion::Steering;
 use maskfuzz_core::guard::{silence_panics, Guarded};
 use maskfuzz_core::validate::Reference;
 use maskfuzz_core::walk::{Oracles, Target};
@@ -95,6 +96,7 @@ pub fn run(args: RunArgs) -> Result<()> {
     silence_panics();
     let tok = load_tokenizer(&args.tokenizer, args.eos.as_deref())?;
     let weights = Weights::for_tokenizer(&tok);
+    let steering = Steering::new(&tok);
     let engines: Vec<Guarded> = maskfuzz_engines::build(&args.engines, &tok)?.into_iter().map(Guarded).collect();
     let schemas = schemas::load(&args.schemas)?;
     std::fs::create_dir_all(args.out.join("findings"))?;
@@ -114,8 +116,14 @@ pub fn run(args: RunArgs) -> Result<()> {
             let st = stats.entry(engine.name().to_string()).or_default();
             for w in 0..args.walks {
                 let mut rng = StdRng::seed_from_u64(args.seed ^ ((si as u64) << 32) ^ w as u64);
-                let target =
-                    Target { engine, tok: &tok, weights: &weights, schema: &s.schema, reference: Some(&reference) };
+                let target = Target {
+                    engine,
+                    tok: &tok,
+                    weights: &weights,
+                    schema: &s.schema,
+                    reference: Some(&reference),
+                    steering: Some(&steering),
+                };
                 let r = walk(&target, &cfg, &mut rng);
                 if let WalkEnd::EngineError(e) = &r.end {
                     eprintln!("[{}] {}: {}", engine.name(), s.name, e);

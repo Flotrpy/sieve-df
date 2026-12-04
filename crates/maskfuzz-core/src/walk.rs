@@ -6,6 +6,7 @@ use rand::Rng;
 use serde_json::Value;
 
 use crate::boundary::Weights;
+use crate::completion::{try_finish, Completion, CompletionConfig, Steering};
 use crate::finding::{path_text, Finding, FindingKind};
 use crate::validate::{Reference, Verdict};
 use crate::{Engine, EngineError, FeedError, Session, TokenId, Tokenizer};
@@ -76,6 +77,8 @@ pub struct Target<'a> {
     pub schema: &'a Value,
     /// Reference validator; the validity oracle is skipped without one.
     pub reference: Option<&'a Reference>,
+    /// Steering table for the end-of-walk completion check; that check is skipped without it.
+    pub steering: Option<&'a Steering>,
 }
 
 struct Collector<'a> {
@@ -182,7 +185,27 @@ fn walk_inner<R: Rng>(
         }
         path.push(chosen);
     }
+    check_completion(t, cfg, c, session.as_ref(), path, rng);
     WalkEnd::MaxSteps
+}
+
+/// Completion oracle: from a truncated walk, try to finish; if the engine lets us
+/// finish with an invalid document, the mask was too loose somewhere on the way.
+fn check_completion<R: Rng>(
+    t: &Target,
+    cfg: &WalkConfig,
+    c: &mut Collector,
+    session: &dyn Session,
+    path: &[TokenId],
+    rng: &mut R,
+) {
+    let (true, Some(reference), Some(steering)) = (cfg.oracles.validity, t.reference, t.steering) else { return };
+    let cc = CompletionConfig { attempts: 2, max_steps: 96 };
+    if let Completion::Invalid { tokens, text, reason } =
+        try_finish(session, path, t.tok, steering, reference, &cc, rng)
+    {
+        c.add(&tokens, Some(t.tok.eos), FindingKind::InvalidOutput { output: text, reason });
+    }
 }
 
 /// Validity oracle: the engine says the output is complete, so the reference must agree.
@@ -260,7 +283,7 @@ mod tests {
 
     fn go(eng: &MockEngine, tok: &Tokenizer, w: &Weights, cfg: &WalkConfig, rng: &mut StdRng) -> WalkResult {
         let schema = json!({});
-        walk(&Target { engine: eng, tok, weights: w, schema: &schema, reference: None }, cfg, rng)
+        walk(&Target { engine: eng, tok, weights: w, schema: &schema, reference: None, steering: None }, cfg, rng)
     }
 
     fn st(allowed: &[TokenId], next: &[(TokenId, usize)], finished: bool) -> MockState {

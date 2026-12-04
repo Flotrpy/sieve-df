@@ -31,7 +31,14 @@ fn validity_oracle_flags_a_loose_finish() {
     let (mut valid, mut flagged) = (0, 0);
     for seed in 0..40 {
         let mut rng = StdRng::seed_from_u64(seed);
-        let t = Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: Some(&reference) };
+        let t = Target {
+            engine: &eng,
+            tok: &tok,
+            weights: &weights,
+            schema: &schema,
+            reference: Some(&reference),
+            steering: None,
+        };
         let r = walk(&t, &WalkConfig { probes: 0, eos_bias: 1.0, ..Default::default() }, &mut rng);
         assert_eq!(r.end, WalkEnd::Finished);
         match r.findings.as_slice() {
@@ -64,7 +71,7 @@ fn validity_oracle_is_skipped_without_reference() {
     let schema = json!({"type": "integer"});
     let weights = Weights::for_tokenizer(&tok);
     let mut rng = StdRng::seed_from_u64(1);
-    let t = Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: None };
+    let t = Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: None, steering: None };
     assert!(walk(&t, &WalkConfig { eos_bias: 1.0, ..Default::default() }, &mut rng).findings.is_empty());
 }
 
@@ -110,7 +117,7 @@ fn crash_oracle_reports_panics_with_phase() {
 
     let schema = json!({});
     let r = walk(
-        &Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: None },
+        &Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: None, steering: None },
         &WalkConfig::default(),
         &mut rng,
     );
@@ -126,9 +133,43 @@ fn crash_oracle_reports_panics_with_phase() {
 
     let schema = json!({"boom": true});
     let r = walk(
-        &Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: None },
+        &Target { engine: &eng, tok: &tok, weights: &weights, schema: &schema, reference: None, steering: None },
         &WalkConfig::default(),
         &mut rng,
     );
     assert!(matches!(&r.findings[0].kind, FindingKind::Crash { phase, .. } if phase == "compile"));
+}
+
+#[test]
+fn completion_oracle_checks_truncated_walks() {
+    use maskfuzz_core::completion::Steering;
+    let tok = Tokenizer::synthetic();
+    let letter = tok.find_token(b"x").unwrap();
+    let eng = MockEngine::new(
+        "loose",
+        tok.vocab_size(),
+        tok.eos,
+        vec![st(&[letter], &[(letter, 1)], false), st(&[], &[], true)],
+    );
+    let schema = json!({"type": "integer"});
+    let reference = Reference::new(&schema);
+    let steering = Steering::new(&tok);
+    let weights = Weights::for_tokenizer(&tok);
+    let mut rng = StdRng::seed_from_u64(2);
+    let t = Target {
+        engine: &eng,
+        tok: &tok,
+        weights: &weights,
+        schema: &schema,
+        reference: Some(&reference),
+        steering: Some(&steering),
+    };
+    // One step only: EOS is never chosen by the walk itself.
+    let r = walk(&t, &WalkConfig { max_steps: 1, eos_bias: 0.0, ..Default::default() }, &mut rng);
+    assert_eq!(r.end, WalkEnd::MaxSteps);
+    assert!(
+        matches!(&r.findings[..], [f] if matches!(&f.kind, FindingKind::InvalidOutput { output, .. } if output == "x")),
+        "{:?}",
+        r.findings
+    );
 }
