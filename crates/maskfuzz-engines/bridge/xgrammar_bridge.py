@@ -86,7 +86,14 @@ def op_drop(req):
     return {}
 
 
-OPS = {"init": op_init, "compile": op_compile, "mask": op_mask, "feed": op_feed, "fork": op_fork, "drop": op_drop}
+def op_die(req):
+    # Test hook: simulate a native crash of the XGrammar process.
+    import os
+
+    os._exit(139)
+
+
+OPS = {"die": op_die, "init": op_init, "compile": op_compile, "mask": op_mask, "feed": op_feed, "fork": op_fork, "drop": op_drop}
 
 
 def main():

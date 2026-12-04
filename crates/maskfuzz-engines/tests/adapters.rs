@@ -178,3 +178,18 @@ fn xgrammar_mask_fork_and_refusal() {
     assert!(a.feed(b'x' as u32).is_err());
     assert!(e.version().starts_with("xgrammar "));
 }
+
+#[test]
+fn xgrammar_bridge_crash_is_reported_and_recovered() {
+    use maskfuzz_core::EngineError;
+    let tok = Tokenizer::synthetic();
+    let Some(e) = xgrammar(&tok) else { return };
+    let schema = json!({"type": "boolean"});
+    let mut live = e.compile(&schema).unwrap();
+    e.debug_kill_bridge();
+    assert!(matches!(live.mask(), Err(EngineError::Transport(_)) | Err(EngineError::Panic(_))));
+    assert!(live.feed(b't' as u32).is_err());
+    // The next compile restarts the bridge and works again.
+    let mut again = e.compile(&schema).unwrap();
+    assert!(again.mask().unwrap().contains(b't' as u32));
+}

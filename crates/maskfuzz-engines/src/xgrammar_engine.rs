@@ -142,6 +142,15 @@ impl XGrammarEngine {
     }
 }
 
+impl XGrammarEngine {
+    /// Test hook: make the bridge process exit abruptly, as a native crash would.
+    #[doc(hidden)]
+    pub fn debug_kill_bridge(&self) {
+        let mut b = self.shared.bridge.lock().unwrap();
+        let _ = b.call(&json!({"op": "die"}));
+    }
+}
+
 impl Engine for XGrammarEngine {
     fn name(&self) -> &str {
         "xgrammar"
