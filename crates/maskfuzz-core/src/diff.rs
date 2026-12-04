@@ -127,8 +127,39 @@ pub fn arbitrate<R: Rng>(
     evidence.map(|e| (DisagreementVerdict::AllowerTooLoose, e, vec![]))
 }
 
+/// A disagreement re-established from scratch on replayed engines.
+#[derive(Clone, Debug)]
+pub struct Dispute {
+    pub verdict: DisagreementVerdict,
+    pub evidence: String,
+    pub witness_path: Vec<TokenId>,
+    pub allowed_by: Vec<String>,
+    pub blocked_by: Vec<String>,
+}
+
+/// Replay `path` on every engine of `t` and, if their masks disagree about `token`,
+/// arbitrate (seeded, so the result is deterministic).
+pub fn dispute(t: &DiffTarget, path: &[TokenId], token: TokenId) -> Option<Dispute> {
+    use rand::{rngs::StdRng, SeedableRng};
+    let mut sessions: Vec<(String, Box<dyn Session>, bool)> = Vec::new();
+    for e in t.engines {
+        let crate::replay::Replay::Reached(mut s) = crate::replay::replay(*e, t.schema, path) else { return None };
+        let m = s.mask().ok()?;
+        sessions.push((e.name().to_string(), s, m.contains(token)));
+    }
+    let allowers: Vec<&dyn Session> = sessions.iter().filter(|x| x.2).map(|x| x.1.as_ref()).collect();
+    if allowers.is_empty() || allowers.len() == sessions.len() {
+        return None;
+    }
+    let mut rng = StdRng::seed_from_u64(0x5eed);
+    let (verdict, evidence, witness_path) =
+        arbitrate(t, &allowers, path, token, &CompletionConfig::default(), &mut rng)?;
+    let names = |want: bool| sessions.iter().filter(|x| x.2 == want).map(|x| x.0.clone()).collect();
+    Some(Dispute { verdict, evidence, witness_path, allowed_by: names(true), blocked_by: names(false) })
+}
+
 /// Re-check a disagreement: after `path`, `at_fault` must still be on the wrong side of
-/// `token` according to a fresh arbitration (seeded, so the check is deterministic).
+/// `token` and a fresh arbitration must reach the same verdict.
 pub fn reproduces_disagreement(
     t: &DiffTarget,
     path: &[TokenId],
@@ -136,22 +167,10 @@ pub fn reproduces_disagreement(
     verdict: DisagreementVerdict,
     at_fault: &str,
 ) -> bool {
-    use rand::{rngs::StdRng, SeedableRng};
-    let mut sessions: Vec<(&str, Box<dyn Session>, bool)> = Vec::new();
-    for e in t.engines {
-        let crate::replay::Replay::Reached(mut s) = crate::replay::replay(*e, t.schema, path) else { return false };
-        let Ok(m) = s.mask() else { return false };
-        sessions.push((e.name(), s, m.contains(token)));
-    }
-    let allowers: Vec<&dyn Session> = sessions.iter().filter(|x| x.2).map(|x| x.1.as_ref()).collect();
-    let fault_side_ok = sessions
-        .iter()
-        .any(|(n, _, allowed)| *n == at_fault && (*allowed == (verdict == DisagreementVerdict::AllowerTooLoose)));
-    if allowers.is_empty() || allowers.len() == sessions.len() || !fault_side_ok {
-        return false;
-    }
-    let mut rng = StdRng::seed_from_u64(0x5eed);
-    matches!(arbitrate(t, &allowers, path, token, &CompletionConfig::default(), &mut rng), Some((v, _, _)) if v == verdict)
+    dispute(t, path, token).is_some_and(|d| {
+        let side = if verdict == DisagreementVerdict::BlockerTooStrict { &d.blocked_by } else { &d.allowed_by };
+        d.verdict == verdict && side.iter().any(|n| n == at_fault)
+    })
 }
 
 pub fn differential_walk<R: Rng>(t: &DiffTarget, cfg: &DiffConfig, rng: &mut R) -> DiffResult {

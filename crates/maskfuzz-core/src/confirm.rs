@@ -15,20 +15,23 @@ fn output_bytes(tok: &Tokenizer, path: &[TokenId]) -> Vec<u8> {
     b
 }
 
-/// Phase in which the engine panics when driven along `path`, if any.
-pub fn crash_phase(engine: &dyn Engine, schema: &Value, path: &[TokenId]) -> Option<&'static str> {
+/// Phase and message of the panic raised when driving the engine along `path`, if any.
+pub fn crash_phase(engine: &dyn Engine, schema: &Value, path: &[TokenId]) -> Option<(&'static str, String)> {
     match replay(engine, schema, path) {
-        Replay::Engine(EngineError::Panic(_)) => Some("compile"),
-        Replay::Refused { error, .. } if error.panicked => Some("feed"),
+        Replay::Engine(EngineError::Panic(m)) => Some(("compile", m)),
+        Replay::Refused { error, .. } if error.panicked => Some(("feed", error.message)),
         Replay::Refused { .. } | Replay::Engine(_) => None,
-        Replay::Reached(mut s) => matches!(s.mask(), Err(EngineError::Panic(_))).then_some("mask"),
+        Replay::Reached(mut s) => match s.mask() {
+            Err(EngineError::Panic(m)) => Some(("mask", m)),
+            _ => None,
+        },
     }
 }
 
 /// True when the described misbehaviour still occurs. `engine` should be panic-guarded.
 pub fn reproduces(engine: &dyn Engine, tok: &Tokenizer, schema: &Value, path: &[TokenId], kind: &FindingKind) -> bool {
     match kind {
-        FindingKind::Crash { phase, .. } => crash_phase(engine, schema, path) == Some(phase.as_str()),
+        FindingKind::Crash { phase, .. } => crash_phase(engine, schema, path).is_some_and(|(p, _)| p == phase.as_str()),
         FindingKind::Contradiction { token, .. } => {
             let Replay::Reached(mut s) = replay(engine, schema, path) else { return false };
             let Ok(mask) = s.mask() else { return false };
@@ -48,8 +51,7 @@ pub fn reproduces(engine: &dyn Engine, tok: &Tokenizer, schema: &Value, path: &[
             let Ok(mut fork) = s.fork() else { return false };
             fork.feed(*t).is_ok() && matches!(fork.mask(), Ok(m) if m.is_empty())
         }
-        // A hang is only worth re-running with the original time limit; trust the report.
-        FindingKind::Hang { .. } => false,
+        FindingKind::Hang { .. } => matches!(engine.compile(schema), Err(EngineError::Timeout(_))),
         // Needs several engines; see `diff::reproduces_disagreement`.
         FindingKind::Disagreement { .. } => false,
         FindingKind::InvalidOutput { .. } => {
