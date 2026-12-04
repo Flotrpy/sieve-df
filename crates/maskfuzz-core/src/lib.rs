@@ -3,11 +3,13 @@
 pub mod boundary;
 pub mod engine;
 pub mod error;
+pub mod finding;
 pub mod tokenizer;
 pub mod tokenset;
 
 pub use engine::{Engine, Session};
 pub use error::{EngineError, FeedError};
+pub use finding::{Finding, FindingKind};
 pub use tokenizer::Tokenizer;
 pub use tokenset::TokenSet;
 
