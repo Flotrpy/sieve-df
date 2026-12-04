@@ -48,6 +48,8 @@ pub fn reproduces(engine: &dyn Engine, tok: &Tokenizer, schema: &Value, path: &[
             let Ok(mut fork) = s.fork() else { return false };
             fork.feed(*t).is_ok() && matches!(fork.mask(), Ok(m) if m.is_empty())
         }
+        // A hang is only worth re-running with the original time limit; trust the report.
+        FindingKind::Hang { .. } => false,
         // Needs several engines; see `diff::reproduces_disagreement`.
         FindingKind::Disagreement { .. } => false,
         FindingKind::InvalidOutput { .. } => {

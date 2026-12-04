@@ -26,6 +26,8 @@ pub enum FindingKind {
     DeadEnd { token: Option<TokenId>, token_text: String },
     /// The engine panicked in `phase` (`compile`, `mask`, `feed` or `fork`).
     Crash { phase: String, message: String },
+    /// The engine did not return from `phase` within the time limit.
+    Hang { phase: String, message: String },
     /// The engine allowed finishing, but the output is not a valid instance of the schema.
     InvalidOutput { output: String, reason: String },
     /// Engines disagree on `token`; `Finding::engine` is the engine found at fault.
@@ -49,6 +51,7 @@ impl FindingKind {
             FindingKind::Contradiction { .. } => "contradiction",
             FindingKind::DeadEnd { .. } => "dead_end",
             FindingKind::Crash { .. } => "crash",
+            FindingKind::Hang { .. } => "hang",
             FindingKind::InvalidOutput { .. } => "invalid_output",
             FindingKind::Disagreement { verdict: DisagreementVerdict::BlockerTooStrict, .. } => "too_strict",
             FindingKind::Disagreement { verdict: DisagreementVerdict::AllowerTooLoose, .. } => "too_loose",

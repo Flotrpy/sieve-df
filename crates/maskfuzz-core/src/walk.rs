@@ -57,6 +57,8 @@ pub enum WalkEnd {
     Rejected,
     /// The engine panicked.
     Crashed,
+    /// The engine exceeded its time limit.
+    TimedOut,
     /// Compilation or mask computation failed cleanly.
     EngineError(String),
 }
@@ -98,6 +100,10 @@ impl Collector<'_> {
         self.add(path, None, FindingKind::Crash { phase: phase.into(), message });
     }
 
+    fn hang(&mut self, path: &[TokenId], phase: &str, message: String) {
+        self.add(path, None, FindingKind::Hang { phase: phase.into(), message });
+    }
+
     fn refused(&mut self, path: &[TokenId], token: TokenId, e: FeedError) {
         if e.panicked {
             self.crash(path, "feed", e.message);
@@ -124,6 +130,10 @@ pub fn walk<R: Rng>(t: &Target, cfg: &WalkConfig, rng: &mut R) -> WalkResult {
 }
 
 fn engine_failure(c: &mut Collector, path: &[TokenId], phase: &str, e: EngineError) -> WalkEnd {
+    if let EngineError::Timeout(m) = &e {
+        c.hang(path, phase, m.clone());
+        return WalkEnd::TimedOut;
+    }
     match is_crash(&e) {
         Some(m) => {
             c.crash(path, phase, m.to_string());

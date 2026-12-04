@@ -13,6 +13,9 @@ pub enum EngineError {
     /// Transport / bridge level failure (subprocess died, bad protocol line, ...).
     #[error("engine transport error: {0}")]
     Transport(String),
+    /// The engine did not answer within the time limit (compile or mask blow-up).
+    #[error("engine timed out: {0}")]
+    Timeout(String),
     /// The engine panicked (or aborted its worker) while handling a call.
     #[error("engine panicked: {0}")]
     Panic(String),

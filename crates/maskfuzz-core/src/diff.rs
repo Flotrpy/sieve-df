@@ -178,6 +178,10 @@ pub fn differential_walk<R: Rng>(t: &DiffTarget, cfg: &DiffConfig, rng: &mut R) 
         match e.compile(t.schema) {
             Ok(session) => lanes.push(Lane { engine: *e, session }),
             Err(EngineError::Panic(m)) => crash(&mut findings, e.name(), &path, "compile", m),
+            Err(EngineError::Timeout(m)) => {
+                let kind = FindingKind::Hang { phase: "compile".into(), message: m };
+                findings.push(Finding::new(e.name(), t.tok, t.schema, &path, kind));
+            }
             Err(_) => {}
         }
     }
