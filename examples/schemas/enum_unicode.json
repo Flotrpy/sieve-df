@@ -1,0 +1,1 @@
+{"type":"object","properties":{"lang":{"enum":["中文","é","plain","a\"b"]}},"required":["lang"]}

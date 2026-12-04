@@ -1,0 +1,5 @@
+{"tools":[
+{"name":"create_issue","description":"Create an issue","inputSchema":{"type":"object","properties":{"owner":{"type":"string"},"repo":{"type":"string"},"title":{"type":"string","minLength":1},"body":{"type":"string"},"labels":{"type":"array","items":{"type":"string"}},"assignees":{"type":"array","items":{"type":"string"},"uniqueItems":true},"milestone":{"type":["integer","null"]}},"required":["owner","repo","title"]}},
+{"name":"merge_pull_request","description":"Merge a pull request","inputSchema":{"type":"object","properties":{"owner":{"type":"string"},"repo":{"type":"string"},"pull_number":{"type":"integer","minimum":1},"merge_method":{"type":"string","enum":["merge","squash","rebase"]},"commit_title":{"type":"string"}},"required":["owner","repo","pull_number"],"additionalProperties":false}},
+{"name":"search_code","description":"Search code","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"sort":{"enum":["indexed"]},"order":{"enum":["asc","desc"]},"per_page":{"type":"integer","minimum":1,"maximum":100},"page":{"type":"integer","minimum":1}},"required":["q"]}}
+]}
