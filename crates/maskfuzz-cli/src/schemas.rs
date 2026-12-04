@@ -29,6 +29,9 @@ pub struct CorpusArgs {
     /// Only these JSONSchemaBench subsets (comma separated file stems).
     #[arg(long, value_delimiter = ',')]
     pub bench_subsets: Vec<String>,
+    /// Include the schemas bundled in the binary (examples/schemas and examples/mcp).
+    #[arg(long)]
+    pub builtin: bool,
     /// Keep only schemas whose label contains this text.
     #[arg(long)]
     pub filter: Option<String>,
@@ -48,6 +51,9 @@ pub struct CorpusArgs {
 
 pub fn load(args: &CorpusArgs, seed: u64) -> Result<Vec<SchemaItem>> {
     let mut items = Vec::new();
+    if args.builtin {
+        items.extend(maskfuzz_corpus::builtin::seeds());
+    }
     for p in &args.schemas {
         items.extend(plain::load(p)?);
     }
