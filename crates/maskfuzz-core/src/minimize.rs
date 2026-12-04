@@ -155,7 +155,9 @@ pub fn minimize(ctx: &MinimizeCtx, f: &Finding, cfg: &ShrinkConfig) -> Option<Mi
         return None;
     }
     let mut pred = |schema: &Value, path: &[TokenId]| still_fails(ctx, f, schema, path);
-    let s = shrink(&f.schema, &f.path, cfg, &mut pred);
+    // Every hang check costs a full timeout, so only a few reductions are affordable.
+    let budget = if matches!(f.kind, FindingKind::Hang { .. }) { cfg.max_checks.min(25) } else { cfg.max_checks };
+    let s = shrink(&f.schema, &f.path, &ShrinkConfig { max_checks: budget }, &mut pred);
     let kind = refresh(ctx, f, &s.schema, &s.path);
     let finding = Finding {
         engine: f.engine.clone(),

@@ -13,6 +13,7 @@ use maskfuzz_core::{Engine, EngineError, FeedError, Session, TokenId, TokenSet, 
 use outlines_core::index::Index;
 use outlines_core::json_schema;
 use outlines_core::vocabulary::Vocabulary;
+use regex_automata::dfa::dense::{Config as DfaConfig, DFA as Dfa};
 use serde_json::Value;
 
 /// Default limit for compiling one schema to a token index.
@@ -44,9 +45,24 @@ fn clone_err(e: &EngineError) -> EngineError {
     }
 }
 
+/// Memory budget for the determinized regex. outlines-core builds this DFA without any
+/// limit, so schemas such as an unbounded `object` make it explode; we detect that cheaply.
+const DFA_SIZE_LIMIT: usize = 64 << 20;
+
 fn build_index(vocab: &Vocabulary, schema: &Value) -> Compiled {
     let regex = json_schema::regex_from_value(schema, None, None)
         .map_err(|e| EngineError::SchemaRejected(format!("regex generation: {e}")))?;
+    let limits = DfaConfig::new().dfa_size_limit(Some(DFA_SIZE_LIMIT)).determinize_size_limit(Some(DFA_SIZE_LIMIT));
+    if let Err(e) = Dfa::builder().configure(limits).build(&regex) {
+        let msg = e.to_string();
+        if msg.contains("size limit") {
+            return Err(EngineError::Timeout(format!(
+                "outlines-core regex ({} bytes) exceeds a {} MiB DFA budget: {msg}",
+                regex.len(),
+                DFA_SIZE_LIMIT >> 20
+            )));
+        }
+    }
     Index::new(&regex, vocab).map(Arc::new).map_err(|e| EngineError::SchemaRejected(format!("index: {e}")))
 }
 
