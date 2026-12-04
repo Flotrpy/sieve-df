@@ -216,7 +216,7 @@ fn check_validity(t: &Target, cfg: &WalkConfig, c: &mut Collector, path: &[Token
         bytes.extend_from_slice(t.tok.text_bytes(*tk).unwrap_or_default());
     }
     let reason = match reference.check_bytes(&bytes) {
-        Verdict::Valid | Verdict::SchemaUnusable(_) => return,
+        Verdict::Valid | Verdict::Indeterminate(_) | Verdict::SchemaUnusable(_) => return,
         Verdict::NotJson(r) | Verdict::Invalid(r) => r,
     };
     let output = path_text(t.tok, path);

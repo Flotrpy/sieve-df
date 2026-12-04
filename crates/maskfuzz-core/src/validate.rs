@@ -11,6 +11,9 @@ pub enum Verdict {
     NotJson(String),
     /// Well-formed JSON that violates the schema.
     Invalid(String),
+    /// Valid JSON that the reference stack cannot represent (e.g. a float beyond f64 range),
+    /// so it can neither confirm nor refute the output.
+    Indeterminate(String),
     /// The reference validator cannot compile the schema, so no verdict is possible.
     SchemaUnusable(String),
 }
@@ -47,6 +50,7 @@ impl Reference {
         };
         let instance: Value = match serde_json::from_str(text) {
             Ok(v) => v,
+            Err(e) if e.to_string().contains("number out of range") => return Verdict::Indeterminate(e.to_string()),
             Err(e) => return Verdict::NotJson(e.to_string()),
         };
         match validator.validate(&instance) {
@@ -69,6 +73,12 @@ mod tests {
         assert!(matches!(r.check_bytes(br#"{"a": "x"}"#), Verdict::Invalid(_)));
         assert!(matches!(r.check_bytes(br#"{"a": "#), Verdict::NotJson(_)));
         assert!(matches!(r.check_bytes(b"\xff"), Verdict::NotJson(_)));
+    }
+
+    #[test]
+    fn unrepresentable_numbers_are_indeterminate() {
+        let r = Reference::new(&json!({"type": "number"}));
+        assert!(matches!(r.check_bytes(b"1e999999"), Verdict::Indeterminate(_)));
     }
 
     #[test]

@@ -121,7 +121,7 @@ pub fn try_finish<R: Rng>(
             Verdict::NotJson(reason) | Verdict::Invalid(reason) => {
                 invalid.get_or_insert(Completion::Invalid { tokens, text, reason });
             }
-            Verdict::SchemaUnusable(_) => {}
+            Verdict::Indeterminate(_) | Verdict::SchemaUnusable(_) => {}
         }
     }
     invalid.unwrap_or(Completion::Unfinished)
