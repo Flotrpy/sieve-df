@@ -123,6 +123,33 @@ pub fn arbitrate<R: Rng>(
     evidence.map(|e| (DisagreementVerdict::AllowerTooLoose, e, vec![]))
 }
 
+/// Re-check a disagreement: after `path`, `at_fault` must still be on the wrong side of
+/// `token` according to a fresh arbitration (seeded, so the check is deterministic).
+pub fn reproduces_disagreement(
+    t: &DiffTarget,
+    path: &[TokenId],
+    token: TokenId,
+    verdict: DisagreementVerdict,
+    at_fault: &str,
+) -> bool {
+    use rand::{rngs::StdRng, SeedableRng};
+    let mut sessions: Vec<(&str, Box<dyn Session>, bool)> = Vec::new();
+    for e in t.engines {
+        let crate::replay::Replay::Reached(mut s) = crate::replay::replay(*e, t.schema, path) else { return false };
+        let Ok(m) = s.mask() else { return false };
+        sessions.push((e.name(), s, m.contains(token)));
+    }
+    let allowers: Vec<&dyn Session> = sessions.iter().filter(|x| x.2).map(|x| x.1.as_ref()).collect();
+    let fault_side_ok = sessions
+        .iter()
+        .any(|(n, _, allowed)| *n == at_fault && (*allowed == (verdict == DisagreementVerdict::AllowerTooLoose)));
+    if allowers.is_empty() || allowers.len() == sessions.len() || !fault_side_ok {
+        return false;
+    }
+    let mut rng = StdRng::seed_from_u64(0x5eed);
+    matches!(arbitrate(t, &allowers, path, token, &CompletionConfig::default(), &mut rng), Some((v, _, _)) if v == verdict)
+}
+
 pub fn differential_walk<R: Rng>(t: &DiffTarget, cfg: &DiffConfig, rng: &mut R) -> DiffResult {
     let mut findings: Vec<Finding> = Vec::new();
     let mut seen: HashSet<(String, TokenId, DisagreementVerdict)> = HashSet::new();
@@ -349,6 +376,33 @@ mod tests {
             .unwrap();
         assert_eq!(f.engine, "slow");
         assert_eq!(f.kind.label(), "too_strict");
+    }
+
+    #[test]
+    fn disagreement_reproduces_until_the_engine_is_fixed() {
+        let tok = Tokenizer::synthetic();
+        let (d7, d8) = (b'7' as u32, b'8' as u32);
+        let good = integer_engine("good", &tok, &[d7, d8]);
+        let strict = integer_engine("strict", &tok, &[d7]);
+        let fixed = integer_engine("strict", &tok, &[d7, d8]);
+        let schema = json!({"type": "integer"});
+        let reference = Reference::new(&schema);
+        let weights = Weights::for_tokenizer(&tok);
+        let steering = Steering::new(&tok);
+        let check = |engines: &[&dyn Engine], at_fault: &str| {
+            let t = DiffTarget {
+                engines,
+                tok: &tok,
+                weights: &weights,
+                steering: &steering,
+                reference: &reference,
+                schema: &schema,
+            };
+            reproduces_disagreement(&t, &[], d8, DisagreementVerdict::BlockerTooStrict, at_fault)
+        };
+        assert!(check(&[&good, &strict], "strict"));
+        assert!(!check(&[&good, &strict], "good"), "wrong engine blamed");
+        assert!(!check(&[&good, &fixed], "strict"), "once both allow the token it is no longer a disagreement");
     }
 
     #[test]
