@@ -1,0 +1,1 @@
+{"type":"object","properties":{"a\"b":{"type":"boolean"},"c\\d":{"type":"null"},"e\nf":{"type":"integer"}},"required":["a\"b"]}

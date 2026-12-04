@@ -1,0 +1,1 @@
+{"anyOf":[{"type":"object","properties":{"kind":{"const":"a"},"v":{"type":"integer"}},"required":["kind","v"]},{"type":"object","properties":{"kind":{"const":"b"},"items":{"type":"array","items":{"type":"number"}}},"required":["kind"]}]}
