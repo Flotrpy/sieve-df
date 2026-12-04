@@ -91,6 +91,7 @@ with libFuzzer's coverage feedback; see [fuzz/README.md](fuzz/README.md).
 
 ## Documentation
 
+- [docs/findings.md](docs/findings.md) – bugs found so far, each pinned by a test
 - [docs/architecture.md](docs/architecture.md) – design, oracles, bridge protocol
 - [CONTRIBUTING.md](CONTRIBUTING.md) – setup, rules, adding engines and mutations
 
