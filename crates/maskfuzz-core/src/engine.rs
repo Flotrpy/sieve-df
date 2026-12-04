@@ -9,6 +9,11 @@ pub trait Engine {
     /// Stable short name used in findings and result tables (e.g. `llguidance`).
     fn name(&self) -> &str;
 
+    /// Version string of the engine under test, for reports (e.g. `llguidance 1.9.1`).
+    fn version(&self) -> String {
+        "unknown".to_string()
+    }
+
     /// Compile `schema` and return a session positioned at the start of the output.
     fn compile(&self, schema: &Value) -> Result<Box<dyn Session>, EngineError>;
 }
