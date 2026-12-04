@@ -3,6 +3,7 @@
 pub mod bench;
 pub mod builtin;
 pub mod item;
+pub mod llm;
 pub mod mcp;
 pub mod mutate;
 pub mod plain;
