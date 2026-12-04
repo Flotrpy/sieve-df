@@ -13,6 +13,7 @@ pub mod jsonlex;
 pub mod minimize;
 pub mod mock;
 pub mod replay;
+pub mod report;
 pub mod shrink;
 pub mod stats;
 pub mod tokenizer;
