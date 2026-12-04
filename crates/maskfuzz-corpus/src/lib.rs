@@ -1,6 +1,7 @@
 //! Schema inputs for MaskFuzz.
 
 pub mod bench;
+pub mod builtin;
 pub mod item;
 pub mod mcp;
 pub mod mutate;
