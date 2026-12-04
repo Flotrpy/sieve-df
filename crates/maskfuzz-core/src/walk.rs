@@ -311,6 +311,49 @@ mod tests {
     }
 
     #[test]
+    fn dead_end_found_by_probing_and_by_walking() {
+        // Token 2 is accepted but leads to a state with no way out.
+        let states = vec![
+            st(&[1, 2], &[(1, 1), (2, 2)], false),
+            st(&[], &[], true),
+            st(&[], &[], false),
+        ];
+        let (tok, eng, w) = setup(states);
+        let mut walked = 0;
+        for seed in 0..30 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let r = go(&eng, &tok, &w, &WalkConfig::default(), &mut rng);
+            let dead: Vec<_> = r.findings.iter().filter(|f| f.kind.label() == "dead_end").collect();
+            assert_eq!(dead.len(), 1, "probing must always see the dead end");
+            assert!(matches!(&dead[0].kind, FindingKind::DeadEnd { token: Some(2), .. }));
+            assert!(dead[0].path.is_empty());
+            if r.end == WalkEnd::EmptyMask {
+                walked += 1;
+            }
+        }
+        assert!(walked > 0, "some walks should step into the dead end themselves");
+    }
+
+    #[test]
+    fn empty_initial_mask_is_a_dead_end_without_token() {
+        let (tok, eng, w) = setup(vec![st(&[], &[], false)]);
+        let mut rng = StdRng::seed_from_u64(0);
+        let r = go(&eng, &tok, &w, &WalkConfig::default(), &mut rng);
+        assert!(matches!(&r.findings[0].kind, FindingKind::DeadEnd { token: None, .. }));
+    }
+
+    #[test]
+    fn oracles_can_be_switched_off() {
+        let states = vec![st(&[1, 2], &[(1, 1), (2, 2)], false), st(&[], &[], true), st(&[], &[], false)];
+        let (tok, eng, w) = setup(states);
+        let cfg = WalkConfig { oracles: Oracles { dead_end: false, ..Oracles::default() }, ..Default::default() };
+        for seed in 0..10 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            assert!(go(&eng, &tok, &w, &cfg, &mut rng).findings.is_empty());
+        }
+    }
+
+    #[test]
     fn same_seed_gives_same_walk() {
         let (tok, eng, w) = setup(vec![
             st(&[1, 2, 3], &[(1, 1), (2, 1), (3, 1)], false),
