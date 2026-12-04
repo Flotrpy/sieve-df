@@ -48,6 +48,8 @@ pub fn reproduces(engine: &dyn Engine, tok: &Tokenizer, schema: &Value, path: &[
             let Ok(mut fork) = s.fork() else { return false };
             fork.feed(*t).is_ok() && matches!(fork.mask(), Ok(m) if m.is_empty())
         }
+        // Needs several engines; see `diff::reproduces_disagreement`.
+        FindingKind::Disagreement { .. } => false,
         FindingKind::InvalidOutput { .. } => {
             let Replay::Reached(mut s) = replay(engine, schema, path) else { return false };
             if !matches!(s.mask(), Ok(m) if m.contains(tok.eos)) {

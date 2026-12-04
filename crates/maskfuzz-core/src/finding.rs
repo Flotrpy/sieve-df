@@ -5,6 +5,16 @@ use serde_json::Value;
 
 use crate::{TokenId, Tokenizer};
 
+/// Outcome of arbitrating a disagreement with the reference validator.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DisagreementVerdict {
+    /// A valid document exists through the disputed token: the blocking engine is too strict.
+    BlockerTooStrict,
+    /// No valid document could be produced through the token: the allowing engine is too loose.
+    AllowerTooLoose,
+}
+
 /// What went wrong.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -18,6 +28,18 @@ pub enum FindingKind {
     Crash { phase: String, message: String },
     /// The engine allowed finishing, but the output is not a valid instance of the schema.
     InvalidOutput { output: String, reason: String },
+    /// Engines disagree on `token`; `Finding::engine` is the engine found at fault.
+    Disagreement {
+        token: TokenId,
+        token_text: String,
+        allowed_by: Vec<String>,
+        blocked_by: Vec<String>,
+        verdict: DisagreementVerdict,
+        /// Valid document through the token (strict verdicts) or why none was found (loose).
+        evidence: String,
+        /// Complete token path of the valid witness document, when one was found.
+        witness_path: Vec<TokenId>,
+    },
 }
 
 impl FindingKind {
@@ -28,6 +50,8 @@ impl FindingKind {
             FindingKind::DeadEnd { .. } => "dead_end",
             FindingKind::Crash { .. } => "crash",
             FindingKind::InvalidOutput { .. } => "invalid_output",
+            FindingKind::Disagreement { verdict: DisagreementVerdict::BlockerTooStrict, .. } => "too_strict",
+            FindingKind::Disagreement { verdict: DisagreementVerdict::AllowerTooLoose, .. } => "too_loose",
         }
     }
 }
@@ -57,9 +81,9 @@ impl Finding {
         }
     }
 
-    /// Stable identity for de-duplication: same engine + kind + schema + path.
+    /// Stable identity for de-duplication: same engine + kind (with its payload) + schema + path.
     pub fn fingerprint(&self) -> String {
-        format!("{}|{}|{}|{:?}", self.engine, self.kind.label(), self.schema, self.path)
+        format!("{}|{}|{}|{:?}|{}", self.engine, self.kind.label(), self.schema, self.path, serde_json::to_string(&self.kind).unwrap_or_default())
     }
 }
 
