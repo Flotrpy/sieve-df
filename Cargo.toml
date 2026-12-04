@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/maskfuzz-core", "crates/maskfuzz-engines", "crates/maskfuzz-cli"]
+members = ["crates/maskfuzz-core", "crates/maskfuzz-engines", "crates/maskfuzz-corpus", "crates/maskfuzz-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -19,6 +19,7 @@ rand = "0.8"
 clap = { version = "4", features = ["derive"] }
 maskfuzz-core = { path = "crates/maskfuzz-core" }
 maskfuzz-engines = { path = "crates/maskfuzz-engines" }
+maskfuzz-corpus = { path = "crates/maskfuzz-corpus" }
 
 [profile.release]
 debug = 1
