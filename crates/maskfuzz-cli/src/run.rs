@@ -41,6 +41,9 @@ pub struct RunArgs {
     /// RNG seed.
     #[arg(long, default_value_t = 0)]
     pub seed: u64,
+    /// Print every walk (engine, schema, end state, produced text).
+    #[arg(long)]
+    pub verbose: bool,
     /// Output directory (findings.jsonl is written here).
     #[arg(long, default_value = "out")]
     pub out: PathBuf,
@@ -86,6 +89,10 @@ pub fn run(args: RunArgs) -> Result<()> {
                     break;
                 }
                 st.walks += 1;
+                if args.verbose {
+                    let text = maskfuzz_core::finding::path_text(&tok, &r.path);
+                    println!("[{}] {} walk {w}: {:?} {:?}", engine.name(), s.name, r.end, text);
+                }
                 match r.end {
                     WalkEnd::Finished => st.finished += 1,
                     WalkEnd::EmptyMask => st.empty_mask += 1,
