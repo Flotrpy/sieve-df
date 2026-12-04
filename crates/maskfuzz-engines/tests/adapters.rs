@@ -33,7 +33,8 @@ fn schemas() -> Vec<Value> {
 fn check(engine: &dyn Engine, tok: &Tokenizer) {
     for schema in schemas() {
         let text = generate(engine, tok, &schema).unwrap_or_else(|| panic!("{} got stuck on {schema}", engine.name()));
-        serde_json::from_str::<Value>(&text).unwrap_or_else(|e| panic!("{}: {text:?} is not JSON ({e})", engine.name()));
+        serde_json::from_str::<Value>(&text)
+            .unwrap_or_else(|e| panic!("{}: {text:?} is not JSON ({e})", engine.name()));
     }
 }
 
@@ -53,7 +54,8 @@ fn outlines_generates_parseable_json() {
 fn initial_mask_only_allows_object_start() {
     let tok = Tokenizer::synthetic();
     let schema = json!({"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]});
-    let engines: Vec<Box<dyn Engine>> = vec![Box::new(LlguidanceEngine::new(&tok).unwrap()), Box::new(OutlinesEngine::new(&tok).unwrap())];
+    let engines: Vec<Box<dyn Engine>> =
+        vec![Box::new(LlguidanceEngine::new(&tok).unwrap()), Box::new(OutlinesEngine::new(&tok).unwrap())];
     for e in engines {
         let mask = e.compile(&schema).unwrap().mask().unwrap();
         assert!(mask.contains(b'{' as u32), "{}: `{{` must be allowed", e.name());
@@ -79,7 +81,10 @@ fn fork_is_independent() {
 fn feeding_a_disallowed_token_is_an_error() {
     let tok = Tokenizer::synthetic();
     let schema = json!({"type": "boolean"});
-    for e in [Box::new(LlguidanceEngine::new(&tok).unwrap()) as Box<dyn Engine>, Box::new(OutlinesEngine::new(&tok).unwrap())] {
+    for e in [
+        Box::new(LlguidanceEngine::new(&tok).unwrap()) as Box<dyn Engine>,
+        Box::new(OutlinesEngine::new(&tok).unwrap()),
+    ] {
         let mut s = e.compile(&schema).unwrap();
         assert!(s.feed(b'7' as u32).is_err(), "{}", e.name());
     }

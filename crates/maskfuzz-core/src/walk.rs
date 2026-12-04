@@ -111,12 +111,26 @@ pub fn walk<R: Rng>(
     WalkResult { path, end: WalkEnd::MaxSteps, findings }
 }
 
-fn contradiction(engine: &str, tok: &Tokenizer, schema: &Value, path: &[TokenId], token: TokenId, error: String) -> Finding {
+fn contradiction(
+    engine: &str,
+    tok: &Tokenizer,
+    schema: &Value,
+    path: &[TokenId],
+    token: TokenId,
+    error: String,
+) -> Finding {
     Finding::new(engine, tok, schema, path, FindingKind::Contradiction { token, token_text: tok.display(token), error })
 }
 
 /// Feed `token` into a fork; a refusal of an allowed token is a contradiction.
-fn probe_token(engine: &str, tok: &Tokenizer, schema: &Value, session: &dyn Session, path: &[TokenId], token: TokenId) -> Option<Finding> {
+fn probe_token(
+    engine: &str,
+    tok: &Tokenizer,
+    schema: &Value,
+    session: &dyn Session,
+    path: &[TokenId],
+    token: TokenId,
+) -> Option<Finding> {
     let mut fork = session.fork().ok()?;
     fork.feed(token).err().map(|e| contradiction(engine, tok, schema, path, token, e.0))
 }

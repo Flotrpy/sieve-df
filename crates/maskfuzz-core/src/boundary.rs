@@ -31,7 +31,9 @@ const STRUCT: &[u8] = b"{}[]:,";
 pub fn classify(bytes: &[u8]) -> TokenClass {
     let has_quote = bytes.contains(&b'"');
     let has_struct = bytes.iter().any(|b| STRUCT.contains(b));
-    if has_quote && (has_struct || bytes.len() > 1 && bytes.starts_with(b"\"") || bytes.len() > 1 && bytes.ends_with(b"\"")) {
+    if has_quote
+        && (has_struct || bytes.len() > 1 && bytes.starts_with(b"\"") || bytes.len() > 1 && bytes.ends_with(b"\""))
+    {
         return TokenClass::Boundary;
     }
     if bytes.len() > 1 && bytes[0].is_ascii_whitespace() && !bytes.iter().all(|b| b.is_ascii_whitespace()) {
@@ -155,7 +157,9 @@ mod tests {
             .filter_map(|_| w.sample(&all, &mut rng))
             .filter(|t| classify(&tok.tokens[*t as usize]) == TokenClass::Boundary)
             .count();
-        let uniform = (0..tok.eos).filter(|t| classify(&tok.tokens[*t as usize]) == TokenClass::Boundary).count() as f64 / tok.eos as f64;
+        let uniform = (0..tok.eos).filter(|t| classify(&tok.tokens[*t as usize]) == TokenClass::Boundary).count()
+            as f64
+            / tok.eos as f64;
         let observed = boundary as f64 / 4000.0;
         assert!(observed > 3.0 * uniform, "observed {observed:.3} vs uniform {uniform:.3}");
     }

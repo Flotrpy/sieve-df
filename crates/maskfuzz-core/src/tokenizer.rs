@@ -109,7 +109,9 @@ impl Tokenizer {
         for (tok, id) in vocab {
             let id = id.as_u64().ok_or_else(|| anyhow!("non-integer id for {tok:?}"))? as usize;
             let bytes = match level {
-                Level::ByteLevel => decode_byte_level(tok, &table).ok_or_else(|| anyhow!("token {tok:?} is not byte-level"))?,
+                Level::ByteLevel => {
+                    decode_byte_level(tok, &table).ok_or_else(|| anyhow!("token {tok:?} is not byte-level"))?
+                }
                 Level::ByteFallback => decode_byte_fallback(tok),
             };
             tokens[id] = bytes;
@@ -136,7 +138,8 @@ impl Tokenizer {
                     bail!("eos token {s:?} not found");
                 }
             }
-            None => Self::guess_eos(&by_content).ok_or_else(|| anyhow!("could not detect an EOS token; pass one explicitly"))?,
+            None => Self::guess_eos(&by_content)
+                .ok_or_else(|| anyhow!("could not detect an EOS token; pass one explicitly"))?,
         };
         special[eos as usize] = true;
         Ok(Self { name: name.to_string(), tokens, special, eos })
@@ -152,9 +155,42 @@ impl Tokenizer {
     /// tokens, with `<eos>` last. Needs no download, so it suits tests and CI.
     pub fn synthetic() -> Self {
         const MULTI: &[&str] = &[
-            "\":", "\",", "\"}", "{\"", "[\"", "\"]", "},{\"", "},", "],", ":\"", " \"", " {", " [",
-            "\": ", "\", \"", "true", "false", "null", " true", " false", " null", "  ", "\n  ", "\\n",
-            "\\\"", "\\u", "00", "0.", "-1", "123", "name", "id", "type", "value", "\u{e9}", "\u{4e2d}\u{6587}",
+            "\":",
+            "\",",
+            "\"}",
+            "{\"",
+            "[\"",
+            "\"]",
+            "},{\"",
+            "},",
+            "],",
+            ":\"",
+            " \"",
+            " {",
+            " [",
+            "\": ",
+            "\", \"",
+            "true",
+            "false",
+            "null",
+            " true",
+            " false",
+            " null",
+            "  ",
+            "\n  ",
+            "\\n",
+            "\\\"",
+            "\\u",
+            "00",
+            "0.",
+            "-1",
+            "123",
+            "name",
+            "id",
+            "type",
+            "value",
+            "\u{e9}",
+            "\u{4e2d}\u{6587}",
         ];
         let mut tokens: Vec<Vec<u8>> = (0..=255u8).map(|b| vec![b]).collect();
         let mut special = vec![false; 256];

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::Args;
 use maskfuzz_core::boundary::Weights;
-use maskfuzz_core::{walk, WalkConfig, WalkEnd, Tokenizer};
+use maskfuzz_core::{walk, Tokenizer, WalkConfig, WalkEnd};
 use rand::{rngs::StdRng, SeedableRng};
 
 use crate::schemas;
@@ -101,9 +101,15 @@ pub fn run(args: RunArgs) -> Result<()> {
         }
     }
 
-    println!("{:<14} {:>7} {:>9} {:>9} {:>10} {:>9}", "engine", "walks", "finished", "rejected", "empty-mask", "findings");
+    println!(
+        "{:<14} {:>7} {:>9} {:>9} {:>10} {:>9}",
+        "engine", "walks", "finished", "rejected", "empty-mask", "findings"
+    );
     for (name, s) in &stats {
-        println!("{:<14} {:>7} {:>9} {:>9} {:>10} {:>9}", name, s.walks, s.finished, s.rejected_schemas, s.empty_mask, s.findings);
+        println!(
+            "{:<14} {:>7} {:>9} {:>9} {:>10} {:>9}",
+            name, s.walks, s.finished, s.rejected_schemas, s.empty_mask, s.findings
+        );
     }
     Ok(())
 }
