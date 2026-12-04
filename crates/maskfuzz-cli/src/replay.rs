@@ -4,10 +4,13 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use clap::Args;
-use maskfuzz_core::confirm::reproduces;
-use maskfuzz_core::guard::{silence_panics, Guarded};
+use maskfuzz_core::boundary::Weights;
+use maskfuzz_core::completion::Steering;
+use maskfuzz_core::guard::silence_panics;
+use maskfuzz_core::minimize::{reproduces_finding, MinimizeCtx};
 use maskfuzz_core::Finding;
 
+use crate::common;
 use crate::run::load_tokenizer;
 
 #[derive(Args, Debug)]
@@ -38,15 +41,14 @@ pub fn replay(args: ReplayArgs) -> Result<()> {
     for p in &args.findings {
         all.extend(read_findings(p)?);
     }
-    let mut engines: std::collections::HashMap<String, Guarded> = Default::default();
+    let engines = common::guarded_engines(&all, &tok, &Default::default())?;
+    let refs = common::as_refs(&engines);
+    let weights = Weights::for_tokenizer(&tok);
+    let steering = Steering::new(&tok);
+    let ctx = MinimizeCtx { engines: &refs, tok: &tok, weights: &weights, steering: &steering };
     let (mut ok, mut gone) = (0, 0);
     for f in &all {
-        if !engines.contains_key(&f.engine) {
-            let e = maskfuzz_engines::build(std::slice::from_ref(&f.engine), &tok)?.pop().unwrap();
-            engines.insert(f.engine.clone(), Guarded(e));
-        }
-        let engine = &engines[&f.engine];
-        let hit = reproduces(engine, &tok, &f.schema, &f.path, &f.kind);
+        let hit = reproduces_finding(&ctx, f);
         println!(
             "{} {} [{}] {}",
             if hit { "REPRODUCED" } else { "not reproduced" },

@@ -1,3 +1,4 @@
+mod common;
 mod replay;
 mod run;
 mod schemas;

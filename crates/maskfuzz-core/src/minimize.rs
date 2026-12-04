@@ -86,6 +86,11 @@ fn still_fails(ctx: &MinimizeCtx, f: &Finding, schema: &Value, path: &[TokenId])
     }
 }
 
+/// True when `f` still reproduces exactly as recorded (any kind, including disagreements).
+pub fn reproduces_finding(ctx: &MinimizeCtx, f: &Finding) -> bool {
+    still_fails(ctx, f, &f.schema, &f.path)
+}
+
 /// Recompute the evidence stored in the finding's kind for the minimized case.
 fn refresh(ctx: &MinimizeCtx, f: &Finding, schema: &Value, path: &[TokenId]) -> FindingKind {
     let keep = f.kind.clone();
