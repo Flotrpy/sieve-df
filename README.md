@@ -15,6 +15,9 @@ Early work in progress. Implemented so far:
 - boundary-weighted random token walks
 - oracles: contradiction (mask allows a token the engine rejects), dead end (an allowed token leads to an empty non-final mask), crash (engine panics, isolated and reported), invalid output (EOS allowed but jsonschema-rs says the document is invalid)
 - differential walks: several engines follow one token path; every token they disagree on is arbitrated by finishing the output and validating it with jsonschema-rs (`too_strict` = a valid document exists, `too_loose` = none could be produced)
+- schema inputs: JSON Schema Test Suite, JSONSchemaBench (`scripts/fetch_corpora.sh`), MCP tool definitions (`examples/mcp`), plus a schema mutator (nested anyOf, `$ref` recursion, `pattern`, unicode enums, escaped keys, bounds)
+- cargo-fuzz targets with coverage feedback from the linked engines (`fuzz/`)
+- compile timeouts: engine hangs (outlines-core on unbounded `object`/`array`/`number` schemas) are reported as `hang` findings
 - completion search that tries to finish an output and validates it with jsonschema-rs
 - `maskfuzz run` writes `findings.jsonl`; `maskfuzz replay` re-checks saved findings
 
