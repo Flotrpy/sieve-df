@@ -4,6 +4,7 @@ pub mod boundary;
 pub mod engine;
 pub mod error;
 pub mod finding;
+pub mod guard;
 pub mod mock;
 pub mod replay;
 pub mod tokenizer;
