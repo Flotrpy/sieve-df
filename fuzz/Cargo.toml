@@ -1,0 +1,33 @@
+[package]
+name = "maskfuzz-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+rand = "0.8"
+serde_json = "1"
+maskfuzz-core = { path = "../crates/maskfuzz-core" }
+maskfuzz-engines = { path = "../crates/maskfuzz-engines" }
+maskfuzz-corpus = { path = "../crates/maskfuzz-corpus" }
+
+[[bin]]
+name = "walk_diff"
+path = "fuzz_targets/walk_diff.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "schema_json"
+path = "fuzz_targets/schema_json.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
