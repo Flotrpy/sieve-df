@@ -1,9 +1,11 @@
 //! Core building blocks of MaskFuzz.
 
 pub mod error;
+pub mod tokenizer;
 pub mod tokenset;
 
 pub use error::{EngineError, FeedError};
+pub use tokenizer::Tokenizer;
 pub use tokenset::TokenSet;
 
 /// Token identifier, matching the vocabulary of the loaded `tokenizer.json`.
