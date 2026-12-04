@@ -6,7 +6,7 @@ use anyhow::{bail, Result};
 use maskfuzz_core::{Engine, Tokenizer};
 
 use crate::outlines_engine::DEFAULT_COMPILE_TIMEOUT;
-use crate::{LlguidanceEngine, OutlinesEngine, XGrammarEngine};
+use crate::{xgrammar_engine, LlguidanceEngine, OutlinesEngine};
 
 /// Names accepted by [`build`].
 pub const ENGINE_NAMES: &[&str] = &["llguidance", "outlines-core", "xgrammar"];
@@ -38,7 +38,7 @@ pub fn build_with(names: &[String], tok: &Tokenizer, opts: &BuildOptions) -> Res
             "outlines-core" | "outlines" => {
                 out.push(Box::new(OutlinesEngine::new(tok)?.with_compile_timeout(opts.compile_timeout)))
             }
-            "xgrammar" => out.push(Box::new(XGrammarEngine::new(tok)?)),
+            "xgrammar" => out.push(Box::new(xgrammar_engine::new(tok)?)),
             other => bail!("unknown engine {other:?}; available: {}", ENGINE_NAMES.join(", ")),
         }
     }

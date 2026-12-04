@@ -1,5 +1,5 @@
 use maskfuzz_core::{Engine, Tokenizer};
-use maskfuzz_engines::{LlguidanceEngine, OutlinesEngine, XGrammarEngine};
+use maskfuzz_engines::{xgrammar_engine, LlguidanceEngine, OutlinesEngine, PyEngine};
 use serde_json::{json, Value};
 
 /// Greedy deterministic generation: finish as soon as allowed, otherwise take the
@@ -144,8 +144,8 @@ fn sample_schemas_walk_cleanly_on_both_engines() {
     assert!(n >= 50);
 }
 
-fn xgrammar(tok: &Tokenizer) -> Option<XGrammarEngine> {
-    match XGrammarEngine::new(tok) {
+fn xgrammar(tok: &Tokenizer) -> Option<PyEngine> {
+    match xgrammar_engine::new(tok) {
         Ok(e) => Some(e),
         Err(e) => {
             eprintln!("skipping xgrammar test: {e:#} (run scripts/setup_xgrammar.sh)");
