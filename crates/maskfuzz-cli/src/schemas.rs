@@ -44,6 +44,15 @@ pub struct CorpusArgs {
     /// Add this many mutants of every base schema.
     #[arg(long, default_value_t = 0)]
     pub mutants: usize,
+    /// Optional: ask a LOCAL Ollama model for this many variants of every base schema (off by default).
+    #[arg(long, default_value_t = 0)]
+    pub llm_mutants: usize,
+    /// Ollama model used by --llm-mutants (for example qwen2.5:0.5b).
+    #[arg(long, default_value = "qwen2.5:0.5b")]
+    pub ollama_model: String,
+    /// Ollama base URL.
+    #[arg(long, default_value = "http://127.0.0.1:11434")]
+    pub ollama_url: String,
     /// Mutations applied per mutant.
     #[arg(long, default_value_t = 2)]
     pub mutations: usize,
@@ -83,6 +92,23 @@ pub fn load(args: &CorpusArgs, seed: u64) -> Result<Vec<SchemaItem>> {
             for m in 0..args.mutants {
                 let (schema, ops) = mutate(&b.schema, args.mutations, &mut rng);
                 items.push(SchemaItem::new("mutant", format!("{}~{m}[{}]", b.label(), ops.join("+")), schema));
+            }
+        }
+    }
+    if args.llm_mutants > 0 {
+        let mut cfg = maskfuzz_corpus::llm::OllamaConfig::new(&args.ollama_model);
+        cfg.url = args.ollama_url.clone();
+        let bases: Vec<SchemaItem> = items.iter().filter(|i| i.source != "mutant").cloned().collect();
+        'bases: for b in &bases {
+            for m in 0..args.llm_mutants {
+                match maskfuzz_corpus::llm::mutate_with_llm(&cfg, &b.schema) {
+                    Ok(schema) => items.push(SchemaItem::new("llm", format!("{}~{m}", b.label()), schema)),
+                    Err(e) if m == 0 && items.iter().all(|i| i.source != "llm") => {
+                        eprintln!("--llm-mutants: giving up: {e:#}");
+                        break 'bases;
+                    }
+                    Err(e) => eprintln!("--llm-mutants: skipped one variant of {}: {e:#}", b.label()),
+                }
             }
         }
     }
