@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
@@ -17,6 +18,10 @@ use serde_json::Value;
 /// Default limit for compiling one schema to a token index.
 pub const DEFAULT_COMPILE_TIMEOUT: Duration = Duration::from_secs(10);
 const CACHE_CAPACITY: usize = 64;
+/// Compile threads that may still be running after their timeout. A thread cannot be
+/// cancelled and a blown-up index build eats memory, so further compiles are refused
+/// (as a transport error, not a hang finding) once this many are stuck.
+const MAX_STUCK_THREADS: usize = 2;
 
 type Compiled = Result<Arc<Index>, EngineError>;
 
@@ -26,6 +31,7 @@ pub struct OutlinesEngine {
     eos: TokenId,
     timeout: Duration,
     cache: Mutex<HashMap<String, Compiled>>,
+    running: Arc<AtomicUsize>,
 }
 
 fn clone_err(e: &EngineError) -> EngineError {
@@ -58,6 +64,7 @@ impl OutlinesEngine {
             eos: tok.eos,
             timeout: DEFAULT_COMPILE_TIMEOUT,
             cache: Mutex::new(HashMap::new()),
+            running: Arc::new(AtomicUsize::new(0)),
         })
     }
 
@@ -75,11 +82,19 @@ impl OutlinesEngine {
         if let Some(hit) = self.cache.lock().unwrap().get(&key) {
             return hit.as_ref().map(Arc::clone).map_err(clone_err);
         }
+        if self.running.load(Ordering::SeqCst) >= MAX_STUCK_THREADS {
+            return Err(EngineError::Transport(format!(
+                "outlines-core compile refused: {MAX_STUCK_THREADS} earlier index builds are still running after their timeout"
+            )));
+        }
         let (tx, rx) = mpsc::channel();
         let vocab = Arc::clone(&self.vocab);
         let owned = schema.clone();
+        let running = Arc::clone(&self.running);
+        running.fetch_add(1, Ordering::SeqCst);
         std::thread::spawn(move || {
             let r = std::panic::catch_unwind(AssertUnwindSafe(|| build_index(&vocab, &owned)));
+            running.fetch_sub(1, Ordering::SeqCst);
             let _ =
                 tx.send(r.unwrap_or_else(|p| Err(EngineError::Panic(maskfuzz_core::guard::panic_message(p.as_ref())))));
         });

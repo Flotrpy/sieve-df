@@ -70,3 +70,18 @@ fn outlines_index_build_blows_up_on_unbounded_object_schemas() {
     let llg = LlguidanceEngine::new(&tok).unwrap();
     assert!(llg.compile(&json!({"type": "object"})).is_ok());
 }
+
+#[test]
+fn stuck_outlines_compiles_are_capped() {
+    use maskfuzz_core::EngineError;
+    use std::time::Duration;
+    let tok = Tokenizer::synthetic();
+    let outlines = OutlinesEngine::new(&tok).unwrap().with_compile_timeout(Duration::from_millis(150));
+    let hangs = [json!({"type": "object"}), json!({"type": "array"})];
+    for h in &hangs {
+        assert!(matches!(outlines.compile(h), Err(EngineError::Timeout(_))), "{h}");
+    }
+    // Two index builds are still burning CPU: a third is refused instead of piling on.
+    let r = outlines.compile(&json!({"type": "number"}));
+    assert!(matches!(r, Err(EngineError::Transport(_))), "bug fixed upstream? or compile finished quickly");
+}
