@@ -2,6 +2,7 @@
 
 pub mod boundary;
 pub mod completion;
+pub mod confirm;
 pub mod engine;
 pub mod error;
 pub mod finding;
