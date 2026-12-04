@@ -251,12 +251,6 @@ impl Session for PySession {
     }
 
     fn feed(&mut self, token: TokenId) -> Result<(), FeedError> {
-        let mut token = token;
-        // Folded end-of-generation tokens are interchangeable with EOS; feed the engine's own.
-        let spec = &self.shared.spec;
-        if token == spec.eos && !spec.fold_into_eos.is_empty() {
-            token = spec.fold_into_eos[0];
-        }
         let reply = self.call(json!({"op": "feed", "sid": self.sid, "token": token})).map_err(|e| match e {
             CallError::Died(m) => FeedError::panic(format!("bridge died during feed: {m}")),
             CallError::Protocol(m) => FeedError::new(m),

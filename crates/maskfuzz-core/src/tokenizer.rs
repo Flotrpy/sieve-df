@@ -20,6 +20,8 @@ pub struct Tokenizer {
     pub special: Vec<bool>,
     /// End-of-sequence token used as the "output finished" signal.
     pub eos: TokenId,
+    /// File the vocabulary was loaded from (`None` for the synthetic vocabulary).
+    pub source: Option<std::path::PathBuf>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -87,7 +89,9 @@ impl Tokenizer {
         let path = path.as_ref();
         let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         let name = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "tokenizer".into());
-        Self::from_json_str(&name, &text, eos_override)
+        let mut t = Self::from_json_str(&name, &text, eos_override)?;
+        t.source = Some(path.to_path_buf());
+        Ok(t)
     }
 
     pub fn from_json_str(name: &str, text: &str, eos_override: Option<&str>) -> Result<Self> {
@@ -142,7 +146,7 @@ impl Tokenizer {
                 .ok_or_else(|| anyhow!("could not detect an EOS token; pass one explicitly"))?,
         };
         special[eos as usize] = true;
-        Ok(Self { name: name.to_string(), tokens, special, eos })
+        Ok(Self { name: name.to_string(), tokens, special, eos, source: None })
     }
 
     fn guess_eos(by_content: &HashMap<String, TokenId>) -> Option<TokenId> {
@@ -201,7 +205,7 @@ impl Tokenizer {
         let eos = tokens.len() as TokenId;
         tokens.push(b"<eos>".to_vec());
         special.push(true);
-        Self { name: "synthetic".into(), tokens, special, eos }
+        Self { name: "synthetic".into(), tokens, special, eos, source: None }
     }
 
     /// Id of the first non-special token whose bytes equal `bytes`.

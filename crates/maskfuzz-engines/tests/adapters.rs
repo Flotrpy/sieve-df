@@ -193,3 +193,17 @@ fn xgrammar_bridge_crash_is_reported_and_recovered() {
     let mut again = e.compile(&schema).unwrap();
     assert!(again.mask().unwrap().contains(b't' as u32));
 }
+
+#[test]
+fn llamacpp_generates_parseable_json_with_real_vocab() {
+    let Some(tok) = qwen() else { return };
+    let e = match maskfuzz_engines::llamacpp_engine::new(&tok) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("skipping llama.cpp test: {e:#} (run scripts/setup_llamacpp.sh)");
+            return;
+        }
+    };
+    check(&e, &tok);
+    assert!(e.version().starts_with("llama.cpp "));
+}

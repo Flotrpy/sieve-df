@@ -17,6 +17,7 @@ Optional extras (all free downloads):
 |---|---|---|
 | Qwen `tokenizer.json` | `scripts/fetch_tokenizer.sh` | runs with a real vocabulary |
 | XGrammar bridge | `scripts/setup_xgrammar.sh` | the `xgrammar` engine and its tests |
+| llama.cpp engine (optional) | `scripts/setup_llamacpp.sh` | the `llama.cpp` engine and its test (builds llama.cpp, a few minutes) |
 | Schema corpora | `scripts/fetch_corpora.sh` | `--suite` / `--bench` runs |
 | Nightly + cargo-fuzz | `rustup toolchain install nightly && cargo install cargo-fuzz` | `fuzz/` targets |
 

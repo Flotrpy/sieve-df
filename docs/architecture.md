@@ -81,7 +81,7 @@ bug and the engine x JSON Schema feature x tokenizer table (`features.rs` bucket
 
 ## XGrammar bridge
 
-XGrammar is Python, so `xgrammar_engine.rs` starts `bridge/xgrammar_bridge.py` and speaks one
+XGrammar and llama.cpp are Python, so `pybridge.rs` (one generic `PyEngine`) starts `bridge/xgrammar_bridge.py` or `bridge/llamacpp_bridge.py` and speaks one
 JSON object per line over stdin/stdout (`init`, `compile`, `mask`, `feed`, `fork`, `drop`).
 Masks travel as hex-encoded int32 words. If the process dies mid-call the engine reports a
 crash finding and restarts the bridge on the next compile. torch and transformers are stubbed

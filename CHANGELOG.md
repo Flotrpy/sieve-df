@@ -4,6 +4,8 @@
 
 - Tokenizer loading from `tokenizer.json` (byte-level and byte-fallback) and a built-in synthetic vocabulary.
 - Engines: llguidance and outlines-core (linked), XGrammar (JSON-lines subprocess bridge).
+- Optional llama.cpp grammar-sampler engine (llama-cpp-python bridge, vocab-only GGUF built from tokenizer.json).
+- Optional local Ollama schema mutator (`--llm-mutants`, off by default).
 - Boundary-weighted random token walks with contradiction, dead-end, validity, crash and hang oracles.
 - Differential walks with arbitration by completion search and jsonschema-rs validation.
 - Schema inputs: JSON Schema Test Suite, JSONSchemaBench, MCP tool definitions, bundled examples; schema mutator.

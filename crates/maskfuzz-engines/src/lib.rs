@@ -1,5 +1,6 @@
 //! Engine adapters for MaskFuzz.
 
+pub mod llamacpp_engine;
 pub mod llguidance_engine;
 pub mod outlines_engine;
 pub mod pybridge;

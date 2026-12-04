@@ -12,6 +12,7 @@ over the mask, weighted toward boundary tokens such as `":`, `"},{"` and leading
 | [llguidance](https://github.com/guidance-ai/llguidance) | Rust crate, linked directly |
 | [outlines-core](https://github.com/dottxt-ai/outlines-core) | Rust crate, linked directly |
 | [XGrammar](https://github.com/mlc-ai/xgrammar) | Python, through a JSON-lines subprocess bridge |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) grammar sampler (optional) | via llama-cpp-python and a vocab-only GGUF generated from `tokenizer.json`; `scripts/setup_llamacpp.sh`; needs a real tokenizer |
 
 Everything is free and open source; nothing needs an account, API key or card.
 
