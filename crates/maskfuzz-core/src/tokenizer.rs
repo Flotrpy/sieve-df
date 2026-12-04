@@ -148,6 +148,26 @@ impl Tokenizer {
             .find_map(|n| by_content.get(*n).copied())
     }
 
+    /// Small built-in vocabulary: all 256 single bytes plus common JSON multi-byte
+    /// tokens, with `<eos>` last. Needs no download, so it suits tests and CI.
+    pub fn synthetic() -> Self {
+        const MULTI: &[&str] = &[
+            "\":", "\",", "\"}", "{\"", "[\"", "\"]", "},{\"", "},", "],", ":\"", " \"", " {", " [",
+            "\": ", "\", \"", "true", "false", "null", " true", " false", " null", "  ", "\n  ", "\\n",
+            "\\\"", "\\u", "00", "0.", "-1", "123", "name", "id", "type", "value", "\u{e9}", "\u{4e2d}\u{6587}",
+        ];
+        let mut tokens: Vec<Vec<u8>> = (0..=255u8).map(|b| vec![b]).collect();
+        let mut special = vec![false; 256];
+        for m in MULTI {
+            tokens.push(m.as_bytes().to_vec());
+            special.push(false);
+        }
+        let eos = tokens.len() as TokenId;
+        tokens.push(b"<eos>".to_vec());
+        special.push(true);
+        Self { name: "synthetic".into(), tokens, special, eos }
+    }
+
     pub fn vocab_size(&self) -> usize {
         self.tokens.len()
     }
@@ -218,6 +238,15 @@ mod tests {
         assert_eq!(t.tokens[1], b"\n");
         assert_eq!(t.tokens[2], b" the");
         assert_eq!(t.eos, 0);
+    }
+
+    #[test]
+    fn synthetic_vocab_is_well_formed() {
+        let t = Tokenizer::synthetic();
+        assert_eq!(t.tokens[b'"' as usize], b"\"");
+        assert!(t.text_bytes(t.eos).is_none());
+        assert!(t.tokens.iter().any(|b| b == b"},{\""));
+        assert_eq!(t.special.iter().filter(|s| **s).count(), 1);
     }
 
     #[test]
