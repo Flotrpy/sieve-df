@@ -84,3 +84,18 @@ fn feeding_a_disallowed_token_is_an_error() {
         assert!(s.feed(b'7' as u32).is_err(), "{}", e.name());
     }
 }
+
+fn qwen() -> Option<Tokenizer> {
+    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/tokenizers/qwen2.5.json");
+    std::path::Path::new(p).exists().then(|| Tokenizer::from_file(p, None).unwrap())
+}
+
+#[test]
+fn both_engines_work_with_real_qwen_vocab() {
+    let Some(tok) = qwen() else {
+        eprintln!("skipping: run scripts/fetch_tokenizer.sh");
+        return;
+    };
+    check(&LlguidanceEngine::new(&tok).unwrap(), &tok);
+    check(&OutlinesEngine::new(&tok).unwrap(), &tok);
+}
