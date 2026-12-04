@@ -1,3 +1,4 @@
+mod bench;
 mod common;
 mod replay;
 mod report;
@@ -25,6 +26,8 @@ enum Command {
     Shrink(shrink::ShrinkArgs),
     /// Write issue drafts and the results table from minimized findings.
     Report(report::ReportArgs),
+    /// Measure compile and mask-computation latency of the engines.
+    Bench(bench::BenchArgs),
 }
 
 fn main() -> anyhow::Result<()> {
@@ -33,5 +36,6 @@ fn main() -> anyhow::Result<()> {
         Command::Replay(args) => replay::replay(args),
         Command::Shrink(args) => shrink::shrink(args),
         Command::Report(args) => report::report(args),
+        Command::Bench(args) => bench::bench(args),
     }
 }

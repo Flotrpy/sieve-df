@@ -702,6 +702,7 @@ dependencies = [
  "maskfuzz-corpus",
  "maskfuzz-engines",
  "rand 0.8.8",
+ "serde",
  "serde_json",
 ]
 

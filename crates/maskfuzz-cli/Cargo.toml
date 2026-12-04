@@ -19,3 +19,4 @@ clap.workspace = true
 serde_json.workspace = true
 maskfuzz-core.workspace = true
 rand.workspace = true
+serde.workspace = true
