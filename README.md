@@ -2,35 +2,80 @@
 
 Coverage-guided differential fuzzer for LLM structured-output engines.
 
-At every decoding step MaskFuzz checks whether an engine's token mask allows
-exactly the right tokens for a JSON Schema. It needs no model weights, only an
-ungated `tokenizer.json`.
+At every decoding step MaskFuzz checks whether an engine's token mask allows exactly the
+right tokens for a JSON Schema. It needs **no model weights**: it loads an ungated
+`tokenizer.json` (for example a Qwen tokenizer from Hugging Face) and does random token walks
+over the mask, weighted toward boundary tokens such as `":`, `"},{"` and leading-space tokens.
 
-## Status
+| Engine | How it is driven |
+|---|---|
+| [llguidance](https://github.com/guidance-ai/llguidance) | Rust crate, linked directly |
+| [outlines-core](https://github.com/dottxt-ai/outlines-core) | Rust crate, linked directly |
+| [XGrammar](https://github.com/mlc-ai/xgrammar) | Python, through a JSON-lines subprocess bridge |
 
-Early work in progress. Implemented so far:
+Everything is free and open source; nothing needs an account, API key or card.
 
-- tokenizer loading (byte-level and byte-fallback `tokenizer.json`) plus a built-in synthetic vocabulary
-- engine adapters for `llguidance` and `outlines-core` (linked as Rust crates) and XGrammar (Python, through a JSON-lines subprocess bridge; `scripts/setup_xgrammar.sh`)
-- boundary-weighted random token walks
-- oracles: contradiction (mask allows a token the engine rejects), dead end (an allowed token leads to an empty non-final mask), crash (engine panics, isolated and reported), invalid output (EOS allowed but jsonschema-rs says the document is invalid)
-- differential walks: several engines follow one token path; every token they disagree on is arbitrated by finishing the output and validating it with jsonschema-rs (`too_strict` = a valid document exists, `too_loose` = none could be produced)
-- schema inputs: JSON Schema Test Suite, JSONSchemaBench (`scripts/fetch_corpora.sh`), MCP tool definitions (`examples/mcp`), plus a schema mutator (nested anyOf, `$ref` recursion, `pattern`, unicode enums, escaped keys, bounds)
-- cargo-fuzz targets with coverage feedback from the linked engines (`fuzz/`)
-- compile timeouts: engine hangs (outlines-core on unbounded `object`/`array`/`number` schemas) are reported as `hang` findings
-- completion search that tries to finish an output and validates it with jsonschema-rs
-- `maskfuzz run` writes `findings.jsonl`; `maskfuzz replay` re-checks saved findings
+## What it finds
+
+1. **Contradictions** – the mask allows a token, but the engine rejects it when it is fed.
+2. **Dead ends** – an allowed token leads to a state with an empty mask that cannot finish.
+3. **Disagreements** – two engines differ on one token. To decide who is right MaskFuzz tries to
+   finish the output and validates it with [jsonschema-rs](https://github.com/Stranger6667/jsonschema):
+   a valid finish means the *blocking* engine is too strict; if none can be produced, the
+   *allowing* engine is too loose.
+4. **Invalid outputs** (EOS allowed for a document that violates the schema), **crashes** (engine
+   panics, isolated) and **hangs** (compile blow-ups).
+
+Each bug is shrunk to a minimal schema plus token path, written as a markdown issue draft, and
+counted in an engine x JSON Schema feature x tokenizer table.
 
 ## Quick start
 
 ```bash
-scripts/fetch_tokenizer.sh                 # optional: downloads a Qwen tokenizer.json
-cargo run --release -p maskfuzz -- run \
-  --tokenizer data/tokenizers/qwen2.5.json \
-  --schemas examples/schemas --walks 20
+cargo build --release
+examples/quickstart.sh            # built-in vocabulary, bundled schemas, no downloads
 ```
 
-Without `--tokenizer` the built-in synthetic vocabulary is used.
+With a real tokenizer and the other engines:
+
+```bash
+scripts/fetch_tokenizer.sh        # Qwen2.5 tokenizer.json -> data/tokenizers/qwen2.5.json
+scripts/setup_xgrammar.sh         # optional: .venv with XGrammar (no torch needed)
+scripts/fetch_corpora.sh          # optional: JSON Schema Test Suite + JSONSchemaBench
+
+target/release/maskfuzz run \
+  --tokenizer data/tokenizers/qwen2.5.json \
+  --engines llguidance,outlines-core,xgrammar \
+  --builtin --mcp examples/mcp \
+  --suite data/corpora/json-schema-test-suite \
+  --bench data/corpora/jsonschemabench --bench-subsets Handwritten,Kubernetes \
+  --mutants 3 --walks 20 --out out/run
+```
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `maskfuzz run` | fuzz: random walks (`--mode single\|differential\|both`) over the selected schemas; writes `findings.jsonl`, `findings/*.json`, `stats.json` |
+| `maskfuzz replay <findings>` | re-run saved findings and report whether they still reproduce |
+| `maskfuzz shrink <findings>` | reduce findings to a minimal schema + token path, deduplicated into unique bugs (`minimized.jsonl`) |
+| `maskfuzz report --minimized …` | write one markdown issue draft per bug, `results.md/csv` and `index.md` |
+| `maskfuzz bench` | compile and mask-computation latency per engine |
+
+Schema sources for `run` and `bench`: `--schemas` (files/dirs), `--mcp` (MCP tool definitions),
+`--suite` (JSON Schema Test Suite), `--bench` (JSONSchemaBench), `--builtin`, plus `--mutants N`
+to add mutated variants (nested `anyOf`, `$ref` recursion, `pattern`, unicode enums, escaped
+keys, bounds), `--filter`, `--limit`, `--shuffle`.
+
+## Coverage-guided fuzzing
+
+`fuzz/` holds cargo-fuzz targets that feed mutated schemas and walks to the linked engines
+with libFuzzer's coverage feedback; see [fuzz/README.md](fuzz/README.md).
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md) – design, oracles, bridge protocol
+- [CONTRIBUTING.md](CONTRIBUTING.md) – setup, rules, adding engines and mutations
 
 ## License
 
