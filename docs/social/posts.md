@@ -22,7 +22,7 @@ Valid finish exists -> the engine that blocked the token is too strict. None -> 
 Example it found and shrank automatically: outlines-core 0.2.14 doesn't escape quotes in property names, so its mask happily accepts `{"a"b": true}`, which isn't even valid JSON.
 Every bug is cut down to a minimal schema + token path, with an issue draft ready to file.
 
-**4/4** (image: `02-findings-by-kind.png`)
+**4/4** (image: `02-findings-by-verdict.png`)
 84 schemas, 1,175 walks, 1,612 raw findings, 79 minimized bugs across three engines.
 Repo + CLI: https://github.com/Flotrpy/sieve-df
 
@@ -63,12 +63,14 @@ https://github.com/Flotrpy/sieve-df
 |---|---|---|
 | `01-hero.png` | 3200x1800 (16:9) | X header post, link preview |
 | `square-hero.png` | 2160x2160 | Instagram, LinkedIn, Threads |
-| `02-findings-by-kind.png` | 16:9 | results |
+| `02-findings-by-verdict.png` | 16:9 | results by oracle verdict |
 | `03-feature-heatmap.png` | 16:9 | where bugs hide |
 | `04-shrinker.png` | 16:9 | shrinker |
 | `05-latency.png` | 16:9 | benchmarks |
 | `06-bug-card.png` | 16:9 | one concrete bug |
 | `07-pipeline.png` | 16:9 | architecture |
 | `08-terminal.png` | 16:9 | real CLI output |
+
+Every image also exists in a dark variant under `docs/images/dark/`.
 
 Regenerate everything from fresh run output with `docs/social/make_images.py` (see its docstring).
