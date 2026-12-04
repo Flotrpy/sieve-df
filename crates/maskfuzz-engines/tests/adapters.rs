@@ -104,3 +104,30 @@ fn both_engines_work_with_real_qwen_vocab() {
     check(&LlguidanceEngine::new(&tok).unwrap(), &tok);
     check(&OutlinesEngine::new(&tok).unwrap(), &tok);
 }
+
+#[test]
+fn sample_schemas_walk_cleanly_on_both_engines() {
+    use maskfuzz_core::boundary::Weights;
+    use maskfuzz_core::{walk, WalkConfig, WalkEnd};
+    use rand::{rngs::StdRng, SeedableRng};
+
+    let tok = Tokenizer::synthetic();
+    let weights = Weights::for_tokenizer(&tok);
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schemas");
+    let engines: Vec<Box<dyn Engine>> =
+        vec![Box::new(LlguidanceEngine::new(&tok).unwrap()), Box::new(OutlinesEngine::new(&tok).unwrap())];
+    let mut n = 0;
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let schema: Value = serde_json::from_str(&std::fs::read_to_string(entry.unwrap().path()).unwrap()).unwrap();
+        for e in &engines {
+            for seed in 0..5 {
+                let mut rng = StdRng::seed_from_u64(seed);
+                let r = walk(e.as_ref(), &tok, &weights, &schema, &WalkConfig::default(), &mut rng);
+                assert!(r.findings.is_empty(), "{}: {:?}", e.name(), r.findings);
+                assert!(!matches!(r.end, WalkEnd::EngineError(_)), "{}: {:?}", e.name(), r.end);
+                n += 1;
+            }
+        }
+    }
+    assert!(n >= 50);
+}

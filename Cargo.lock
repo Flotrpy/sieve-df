@@ -570,6 +570,7 @@ dependencies = [
  "llguidance",
  "maskfuzz-core",
  "outlines-core",
+ "rand 0.8.8",
  "serde_json",
 ]
 

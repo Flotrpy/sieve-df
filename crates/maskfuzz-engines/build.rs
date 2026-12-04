@@ -19,7 +19,8 @@ fn main() {
     let lock_path = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../Cargo.lock");
     println!("cargo:rerun-if-changed={}", lock_path.display());
     let lock = std::fs::read_to_string(&lock_path).unwrap_or_default();
-    for (env, krate) in [("MASKFUZZ_LLGUIDANCE_VERSION", "llguidance"), ("MASKFUZZ_OUTLINES_VERSION", "outlines-core")] {
+    for (env, krate) in [("MASKFUZZ_LLGUIDANCE_VERSION", "llguidance"), ("MASKFUZZ_OUTLINES_VERSION", "outlines-core")]
+    {
         println!("cargo:rustc-env={env}={}", locked_version(&lock, krate));
     }
 }
