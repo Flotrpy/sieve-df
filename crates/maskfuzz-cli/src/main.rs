@@ -1,5 +1,6 @@
 mod common;
 mod replay;
+mod report;
 mod run;
 mod schemas;
 mod shrink;
@@ -22,6 +23,8 @@ enum Command {
     Replay(replay::ReplayArgs),
     /// Reduce findings to a minimal schema plus token path.
     Shrink(shrink::ShrinkArgs),
+    /// Write issue drafts and the results table from minimized findings.
+    Report(report::ReportArgs),
 }
 
 fn main() -> anyhow::Result<()> {
@@ -29,5 +32,6 @@ fn main() -> anyhow::Result<()> {
         Command::Run(args) => run::run(args),
         Command::Replay(args) => replay::replay(args),
         Command::Shrink(args) => shrink::shrink(args),
+        Command::Report(args) => report::report(args),
     }
 }
