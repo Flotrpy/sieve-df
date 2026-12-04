@@ -1,6 +1,22 @@
+<div align="center">
+
 # MaskFuzz
 
-Coverage-guided differential fuzzer for LLM structured-output engines.
+**Coverage-guided differential fuzzer for LLM structured-output engines**
+
+[![CI](https://github.com/Flotrpy/sieve-df/actions/workflows/ci.yml/badge.svg)](https://github.com/Flotrpy/sieve-df/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-1.87%2B-orange.svg?logo=rust)](https://www.rust-lang.org)
+[![Engines](https://img.shields.io/badge/engines-llguidance%20%C2%B7%20outlines--core%20%C2%B7%20XGrammar%20%C2%B7%20llama.cpp-8A2BE2.svg)](#what-it-finds)
+[![No model weights](https://img.shields.io/badge/model%20weights-none%20needed-brightgreen.svg)](#maskfuzz)
+[![Free & open source](https://img.shields.io/badge/cost-%240%20%C2%B7%20no%20API%20keys-success.svg)](#maskfuzz)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+</div>
+
+---
+
+## MaskFuzz
 
 At every decoding step MaskFuzz checks whether an engine's token mask allows exactly the
 right tokens for a JSON Schema. It needs **no model weights**: it loads an ungated
