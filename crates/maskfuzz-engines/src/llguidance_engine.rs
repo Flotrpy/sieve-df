@@ -76,7 +76,7 @@ impl Session for LlguidanceSession {
     }
 
     fn feed(&mut self, token: TokenId) -> Result<(), FeedError> {
-        self.matcher.consume_token(token).map_err(|e| FeedError(format!("{e:#}")))
+        self.matcher.consume_token(token).map_err(|e| FeedError::new(format!("{e:#}")))
     }
 
     fn fork(&self) -> Result<Box<dyn Session>, EngineError> {

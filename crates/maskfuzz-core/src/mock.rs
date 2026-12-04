@@ -67,7 +67,7 @@ impl Session for MockSession {
                 self.cur = *n;
                 Ok(())
             }
-            None => Err(FeedError(format!("mock: token {token} has no transition in state {}", self.cur))),
+            None => Err(FeedError::new(format!("mock: token {token} has no transition in state {}", self.cur))),
         }
     }
 

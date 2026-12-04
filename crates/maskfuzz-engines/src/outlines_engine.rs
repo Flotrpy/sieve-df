@@ -74,7 +74,7 @@ impl Session for OutlinesSession {
                 self.state = next;
                 Ok(())
             }
-            None => Err(FeedError(format!("no transition for token {token} from state {}", self.state))),
+            None => Err(FeedError::new(format!("no transition for token {token} from state {}", self.state))),
         }
     }
 

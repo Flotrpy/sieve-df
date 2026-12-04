@@ -67,7 +67,10 @@ pub fn walk<R: Rng>(
     for _ in 0..cfg.max_steps {
         let mask = match session.mask() {
             Ok(m) => m,
-            Err(EngineError::Mask(e)) | Err(EngineError::Transport(e)) | Err(EngineError::SchemaRejected(e)) => {
+            Err(EngineError::Mask(e))
+            | Err(EngineError::Transport(e))
+            | Err(EngineError::Panic(e))
+            | Err(EngineError::SchemaRejected(e)) => {
                 return WalkResult { path, end: WalkEnd::EngineError(e), findings };
             }
         };
@@ -102,7 +105,7 @@ pub fn walk<R: Rng>(
             Ok(()) => path.push(chosen),
             Err(e) => {
                 if reported.insert(chosen) {
-                    findings.push(contradiction(engine.name(), tok, schema, &path, chosen, e.0));
+                    findings.push(contradiction(engine.name(), tok, schema, &path, chosen, e.message));
                 }
                 return WalkResult { path, end: WalkEnd::Rejected, findings };
             }
@@ -132,7 +135,7 @@ fn probe_token(
     token: TokenId,
 ) -> Option<Finding> {
     let mut fork = session.fork().ok()?;
-    fork.feed(token).err().map(|e| contradiction(engine, tok, schema, path, token, e.0))
+    fork.feed(token).err().map(|e| contradiction(engine, tok, schema, path, token, e.message))
 }
 
 #[cfg(test)]
