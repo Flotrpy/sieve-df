@@ -11,6 +11,13 @@ use crate::{TokenId, Tokenizer};
 pub enum FindingKind {
     /// The mask allowed `token`, but feeding it was rejected.
     Contradiction { token: TokenId, token_text: String, error: String },
+    /// An allowed token leads to a state with an empty mask that cannot finish.
+    /// `token` is `None` when the very first mask is already empty.
+    DeadEnd { token: Option<TokenId>, token_text: String },
+    /// The engine panicked in `phase` (`compile`, `mask`, `feed` or `fork`).
+    Crash { phase: String, message: String },
+    /// The engine allowed finishing, but the output is not a valid instance of the schema.
+    InvalidOutput { output: String, reason: String },
 }
 
 impl FindingKind {
@@ -18,6 +25,9 @@ impl FindingKind {
     pub fn label(&self) -> &'static str {
         match self {
             FindingKind::Contradiction { .. } => "contradiction",
+            FindingKind::DeadEnd { .. } => "dead_end",
+            FindingKind::Crash { .. } => "crash",
+            FindingKind::InvalidOutput { .. } => "invalid_output",
         }
     }
 }
