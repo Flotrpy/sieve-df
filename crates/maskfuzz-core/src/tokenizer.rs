@@ -204,6 +204,11 @@ impl Tokenizer {
         Self { name: "synthetic".into(), tokens, special, eos }
     }
 
+    /// Id of the first non-special token whose bytes equal `bytes`.
+    pub fn find_token(&self, bytes: &[u8]) -> Option<TokenId> {
+        self.tokens.iter().position(|t| t == bytes).filter(|i| !self.special[*i]).map(|i| i as TokenId)
+    }
+
     pub fn vocab_size(&self) -> usize {
         self.tokens.len()
     }
@@ -283,6 +288,14 @@ mod tests {
         assert!(t.text_bytes(t.eos).is_none());
         assert!(t.tokens.iter().any(|b| b == b"},{\""));
         assert_eq!(t.special.iter().filter(|s| **s).count(), 1);
+    }
+
+    #[test]
+    fn find_token_by_bytes() {
+        let t = Tokenizer::synthetic();
+        assert_eq!(t.find_token(b"\":"), t.tokens.iter().position(|b| b == b"\":").map(|i| i as TokenId));
+        assert_eq!(t.find_token(b"<eos>"), None);
+        assert_eq!(t.find_token(b"no such token"), None);
     }
 
     #[test]
