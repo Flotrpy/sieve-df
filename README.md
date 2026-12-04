@@ -11,9 +11,10 @@ ungated `tokenizer.json`.
 Early work in progress. Implemented so far:
 
 - tokenizer loading (byte-level and byte-fallback `tokenizer.json`) plus a built-in synthetic vocabulary
-- engine adapters for `llguidance` and `outlines-core` (linked as Rust crates)
+- engine adapters for `llguidance` and `outlines-core` (linked as Rust crates) and XGrammar (Python, through a JSON-lines subprocess bridge; `scripts/setup_xgrammar.sh`)
 - boundary-weighted random token walks
 - oracles: contradiction (mask allows a token the engine rejects), dead end (an allowed token leads to an empty non-final mask), crash (engine panics, isolated and reported), invalid output (EOS allowed but jsonschema-rs says the document is invalid)
+- differential walks: several engines follow one token path; every token they disagree on is arbitrated by finishing the output and validating it with jsonschema-rs (`too_strict` = a valid document exists, `too_loose` = none could be produced)
 - completion search that tries to finish an output and validates it with jsonschema-rs
 - `maskfuzz run` writes `findings.jsonl`; `maskfuzz replay` re-checks saved findings
 
