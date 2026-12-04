@@ -171,3 +171,73 @@ impl Tokenizer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TINY_BYTE_LEVEL: &str = r#"{
+      "added_tokens": [
+        {"id": 5, "content": "<|endoftext|>", "special": true},
+        {"id": 6, "content": "<tool>", "special": false}
+      ],
+      "decoder": {"type": "ByteLevel"},
+      "model": {"vocab": {"a": 0, "Ġa": 1, "\"": 2, "Ċ": 3, "Ã©": 4}}
+    }"#;
+
+    #[test]
+    fn byte_level_roundtrip() {
+        let t = Tokenizer::from_json_str("tiny", TINY_BYTE_LEVEL, None).unwrap();
+        assert_eq!(t.vocab_size(), 7);
+        assert_eq!(t.tokens[1], b" a");
+        assert_eq!(t.tokens[3], b"\n");
+        assert_eq!(t.tokens[4], "é".as_bytes());
+        assert_eq!(t.eos, 5);
+        assert!(t.special[5] && !t.special[6]);
+        assert_eq!(t.text_bytes(2), Some(&b"\""[..]));
+        assert_eq!(t.text_bytes(5), None);
+    }
+
+    #[test]
+    fn eos_override_by_content_and_id() {
+        let t = Tokenizer::from_json_str("tiny", TINY_BYTE_LEVEL, Some("<tool>")).unwrap();
+        assert_eq!(t.eos, 6);
+        let t = Tokenizer::from_json_str("tiny", TINY_BYTE_LEVEL, Some("2")).unwrap();
+        assert_eq!(t.eos, 2);
+        assert!(Tokenizer::from_json_str("tiny", TINY_BYTE_LEVEL, Some("nope")).is_err());
+    }
+
+    #[test]
+    fn byte_fallback_tokens() {
+        let j = r#"{
+          "added_tokens": [{"id": 0, "content": "</s>", "special": true}],
+          "decoder": {"type": "Sequence", "decoders": [{"type": "Replace"}, {"type": "ByteFallback"}]},
+          "model": {"vocab": {"</s>": 0, "<0x0A>": 1, "▁the": 2}}
+        }"#;
+        let t = Tokenizer::from_json_str("sp", j, None).unwrap();
+        assert_eq!(t.tokens[1], b"\n");
+        assert_eq!(t.tokens[2], b" the");
+        assert_eq!(t.eos, 0);
+    }
+
+    #[test]
+    fn unsupported_decoder_is_an_error() {
+        let j = r#"{"decoder": {"type": "WordPiece"}, "model": {"vocab": {}}}"#;
+        assert!(Tokenizer::from_json_str("wp", j, None).is_err());
+    }
+
+    /// Runs only when `scripts/fetch_tokenizer.sh` has been executed.
+    #[test]
+    fn real_qwen_tokenizer_if_present() {
+        let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/tokenizers/qwen2.5.json");
+        if !std::path::Path::new(p).exists() {
+            eprintln!("skipping: {p} not found");
+            return;
+        }
+        let t = Tokenizer::from_file(p, None).unwrap();
+        assert!(t.vocab_size() > 150_000);
+        assert!(t.tokens.iter().any(|b| b == b"\":"));
+        assert!(t.tokens.iter().any(|b| b == b" the"));
+        assert_eq!(t.tokens[t.eos as usize], b"<|endoftext|>");
+    }
+}
