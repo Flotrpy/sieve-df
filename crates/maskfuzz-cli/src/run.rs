@@ -28,9 +28,8 @@ pub struct RunArgs {
     /// Comma separated engines.
     #[arg(long, value_delimiter = ',', default_value = "llguidance,outlines-core")]
     pub engines: Vec<String>,
-    /// Schema files or directories of `*.json` files.
-    #[arg(long = "schemas", required = true, num_args = 1..)]
-    pub schemas: Vec<PathBuf>,
+    #[command(flatten)]
+    pub corpus: crate::schemas::CorpusArgs,
     /// Random walks per schema and engine.
     #[arg(long, default_value_t = 20)]
     pub walks: usize,
@@ -105,7 +104,9 @@ pub fn run(args: RunArgs) -> Result<()> {
     let weights = Weights::for_tokenizer(&tok);
     let steering = Steering::new(&tok);
     let engines: Vec<Guarded> = maskfuzz_engines::build(&args.engines, &tok)?.into_iter().map(Guarded).collect();
-    let schemas = schemas::load(&args.schemas)?;
+    let schemas = schemas::load(&args.corpus, args.seed)?;
+    anyhow::ensure!(!schemas.is_empty(), "no schemas selected");
+    eprintln!("{} schemas selected", schemas.len());
     std::fs::create_dir_all(args.out.join("findings"))?;
     let sink = std::fs::File::create(args.out.join("findings.jsonl")).context("creating findings.jsonl")?;
     let cfg = WalkConfig {
@@ -135,7 +136,7 @@ pub fn run(args: RunArgs) -> Result<()> {
                     let r = walk(&target, &cfg, &mut rng);
                     let st = rec.stats.entry(engine.name().to_string()).or_default();
                     if let WalkEnd::EngineError(e) = &r.end {
-                        eprintln!("[{}] {}: {}", engine.name(), s.name, e);
+                        eprintln!("[{}] {}: {}", engine.name(), s.label(), e);
                         st.rejected_schemas += 1;
                         break;
                     }
@@ -145,7 +146,7 @@ pub fn run(args: RunArgs) -> Result<()> {
                     }
                     if args.verbose {
                         let text = maskfuzz_core::finding::path_text(&tok, &r.path);
-                        println!("[{}] {} walk {w}: {:?} {:?}", engine.name(), s.name, r.end, text);
+                        println!("[{}] {} walk {w}: {:?} {:?}", engine.name(), s.label(), r.end, text);
                     }
                     for f in r.findings {
                         rec.record(f)?;
@@ -176,7 +177,7 @@ pub fn run(args: RunArgs) -> Result<()> {
                 );
                 if args.verbose {
                     let text = maskfuzz_core::finding::path_text(&tok, &r.path);
-                    println!("[diff] {} walk {w}: {:?} {:?}", s.name, r.end, text);
+                    println!("[diff] {} walk {w}: {:?} {:?}", s.label(), r.end, text);
                 }
                 for f in r.findings {
                     rec.record(f)?;

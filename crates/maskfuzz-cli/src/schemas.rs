@@ -1,41 +1,84 @@
-//! Schema inputs for the CLI: single files or directories of `*.json` schemas.
+//! Schema selection shared by the CLI commands.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use anyhow::{Context, Result};
-use serde_json::Value;
+use anyhow::Result;
+use clap::Args;
+use maskfuzz_corpus::mutate::mutate;
+use maskfuzz_corpus::{bench, mcp, plain, suite, SchemaItem};
+use rand::seq::SliceRandom;
+use rand::{rngs::StdRng, SeedableRng};
 
-/// A named schema.
-pub struct NamedSchema {
-    pub name: String,
-    pub schema: Value,
+#[derive(Args, Debug, Default)]
+pub struct CorpusArgs {
+    /// Schema files or directories of `*.json` files.
+    #[arg(long = "schemas", num_args = 1..)]
+    pub schemas: Vec<PathBuf>,
+    /// MCP tool definition files or directories (`inputSchema` of each tool is used).
+    #[arg(long, num_args = 1..)]
+    pub mcp: Vec<PathBuf>,
+    /// JSON Schema Test Suite checkout (see scripts/fetch_corpora.sh).
+    #[arg(long)]
+    pub suite: Option<PathBuf>,
+    /// Test suite drafts to use.
+    #[arg(long, value_delimiter = ',', default_value = "draft2020-12")]
+    pub suite_drafts: Vec<String>,
+    /// Directory of JSONSchemaBench `*.jsonl` subsets.
+    #[arg(long)]
+    pub bench: Option<PathBuf>,
+    /// Only these JSONSchemaBench subsets (comma separated file stems).
+    #[arg(long, value_delimiter = ',')]
+    pub bench_subsets: Vec<String>,
+    /// Keep only schemas whose label contains this text.
+    #[arg(long)]
+    pub filter: Option<String>,
+    /// Shuffle (seeded) before applying --limit.
+    #[arg(long)]
+    pub shuffle: bool,
+    /// Use at most this many base schemas.
+    #[arg(long)]
+    pub limit: Option<usize>,
+    /// Add this many mutants of every base schema.
+    #[arg(long, default_value_t = 0)]
+    pub mutants: usize,
+    /// Mutations applied per mutant.
+    #[arg(long, default_value_t = 2)]
+    pub mutations: usize,
 }
 
-fn collect(path: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-    if path.is_dir() {
-        let mut entries: Vec<_> = std::fs::read_dir(path)?.collect::<Result<_, _>>()?;
-        entries.sort_by_key(|e| e.file_name());
-        for e in entries {
-            collect(&e.path(), out)?;
+pub fn load(args: &CorpusArgs, seed: u64) -> Result<Vec<SchemaItem>> {
+    let mut items = Vec::new();
+    for p in &args.schemas {
+        items.extend(plain::load(p)?);
+    }
+    for p in &args.mcp {
+        items.extend(mcp::load(p)?);
+    }
+    if let Some(root) = &args.suite {
+        let drafts: Vec<&str> = args.suite_drafts.iter().map(String::as_str).collect();
+        items.extend(suite::load(root, &drafts)?);
+    }
+    if let Some(dir) = &args.bench {
+        items.extend(bench::load(dir, &args.bench_subsets)?);
+    }
+    if let Some(f) = &args.filter {
+        items.retain(|i| i.label().contains(f.as_str()));
+    }
+    let mut rng = StdRng::seed_from_u64(seed);
+    if args.shuffle {
+        items.shuffle(&mut rng);
+    }
+    if let Some(n) = args.limit {
+        items.truncate(n);
+    }
+    if args.mutants > 0 {
+        let bases = items.clone();
+        for b in &bases {
+            for m in 0..args.mutants {
+                let (schema, ops) = mutate(&b.schema, args.mutations, &mut rng);
+                items.push(SchemaItem::new("mutant", format!("{}~{m}[{}]", b.label(), ops.join("+")), schema));
+            }
         }
-    } else if path.extension().is_some_and(|e| e == "json") {
-        out.push(path.to_path_buf());
     }
-    Ok(())
-}
-
-pub fn load(paths: &[PathBuf]) -> Result<Vec<NamedSchema>> {
-    let mut files = Vec::new();
-    for p in paths {
-        collect(p, &mut files).with_context(|| format!("scanning {}", p.display()))?;
-    }
-    files
-        .into_iter()
-        .map(|f| {
-            let text = std::fs::read_to_string(&f).with_context(|| format!("reading {}", f.display()))?;
-            let schema = serde_json::from_str(&text).with_context(|| format!("parsing {}", f.display()))?;
-            let name = f.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            Ok(NamedSchema { name, schema })
-        })
-        .collect()
+    Ok(items)
 }
