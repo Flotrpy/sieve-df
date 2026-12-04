@@ -7,5 +7,5 @@ pub mod xgrammar_engine;
 
 pub use llguidance_engine::LlguidanceEngine;
 pub use outlines_engine::OutlinesEngine;
-pub use registry::{build, ENGINE_NAMES};
+pub use registry::{build, build_with, BuildOptions, ENGINE_NAMES};
 pub use xgrammar_engine::XGrammarEngine;

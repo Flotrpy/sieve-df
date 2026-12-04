@@ -48,3 +48,25 @@ fn outlines_ignores_integer_minimum() {
     let llg = LlguidanceEngine::new(&tok).unwrap();
     assert!(!accepts(&llg, &tok, &schema, "-5"));
 }
+
+#[test]
+fn outlines_index_build_blows_up_on_unbounded_object_schemas() {
+    use maskfuzz_core::EngineError;
+    use std::time::Duration;
+    let tok = Tokenizer::synthetic();
+    let outlines = OutlinesEngine::new(&tok).unwrap().with_compile_timeout(Duration::from_millis(400));
+    let started = std::time::Instant::now();
+    let r = outlines.compile(&json!({"type": "object"}));
+    assert!(started.elapsed() < Duration::from_secs(5), "the timeout must bound the compile");
+    assert!(
+        matches!(r, Err(EngineError::Timeout(_))),
+        "bug fixed upstream? outlines now compiles `{{\"type\":\"object\"}}`"
+    );
+    // Failures are cached: a second compile returns immediately.
+    let again = std::time::Instant::now();
+    assert!(outlines.compile(&json!({"type": "object"})).is_err());
+    assert!(again.elapsed() < Duration::from_millis(200));
+    // llguidance handles it.
+    let llg = LlguidanceEngine::new(&tok).unwrap();
+    assert!(llg.compile(&json!({"type": "object"})).is_ok());
+}

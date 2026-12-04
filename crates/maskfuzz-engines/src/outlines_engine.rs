@@ -3,7 +3,10 @@
 //! outlines-core compiles a JSON Schema to a regex, then to a token-level
 //! `Index` (a DFA over the vocabulary). A session is just a state id.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::panic::AssertUnwindSafe;
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 
 use maskfuzz_core::{Engine, EngineError, FeedError, Session, TokenId, TokenSet, Tokenizer};
 use outlines_core::index::Index;
@@ -11,10 +14,34 @@ use outlines_core::json_schema;
 use outlines_core::vocabulary::Vocabulary;
 use serde_json::Value;
 
+/// Default limit for compiling one schema to a token index.
+pub const DEFAULT_COMPILE_TIMEOUT: Duration = Duration::from_secs(10);
+const CACHE_CAPACITY: usize = 64;
+
+type Compiled = Result<Arc<Index>, EngineError>;
+
 pub struct OutlinesEngine {
-    vocab: Vocabulary,
+    vocab: Arc<Vocabulary>,
     vocab_size: usize,
     eos: TokenId,
+    timeout: Duration,
+    cache: Mutex<HashMap<String, Compiled>>,
+}
+
+fn clone_err(e: &EngineError) -> EngineError {
+    match e {
+        EngineError::SchemaRejected(m) => EngineError::SchemaRejected(m.clone()),
+        EngineError::Timeout(m) => EngineError::Timeout(m.clone()),
+        EngineError::Panic(m) => EngineError::Panic(m.clone()),
+        EngineError::Mask(m) => EngineError::Mask(m.clone()),
+        EngineError::Transport(m) => EngineError::Transport(m.clone()),
+    }
+}
+
+fn build_index(vocab: &Vocabulary, schema: &Value) -> Compiled {
+    let regex = json_schema::regex_from_value(schema, None, None)
+        .map_err(|e| EngineError::SchemaRejected(format!("regex generation: {e}")))?;
+    Index::new(&regex, vocab).map(Arc::new).map_err(|e| EngineError::SchemaRejected(format!("index: {e}")))
 }
 
 impl OutlinesEngine {
@@ -25,7 +52,47 @@ impl OutlinesEngine {
                 vocab.try_insert(bytes.to_vec(), id).map_err(|e| anyhow::anyhow!("{e}"))?;
             }
         }
-        Ok(Self { vocab, vocab_size: tok.vocab_size(), eos: tok.eos })
+        Ok(Self {
+            vocab: Arc::new(vocab),
+            vocab_size: tok.vocab_size(),
+            eos: tok.eos,
+            timeout: DEFAULT_COMPILE_TIMEOUT,
+            cache: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// Limit for compiling one schema. outlines-core builds its index eagerly and some
+    /// schemas (unbounded `object`/`array`/`number`) make that blow up.
+    pub fn with_compile_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Compile on a helper thread so a blow-up can be abandoned instead of hanging the fuzzer.
+    /// The abandoned thread keeps running until it finishes or the process exits.
+    fn index_for(&self, schema: &Value) -> Compiled {
+        let key = schema.to_string();
+        if let Some(hit) = self.cache.lock().unwrap().get(&key) {
+            return hit.as_ref().map(Arc::clone).map_err(clone_err);
+        }
+        let (tx, rx) = mpsc::channel();
+        let vocab = Arc::clone(&self.vocab);
+        let owned = schema.clone();
+        std::thread::spawn(move || {
+            let r = std::panic::catch_unwind(AssertUnwindSafe(|| build_index(&vocab, &owned)));
+            let _ =
+                tx.send(r.unwrap_or_else(|p| Err(EngineError::Panic(maskfuzz_core::guard::panic_message(p.as_ref())))));
+        });
+        let result = match rx.recv_timeout(self.timeout) {
+            Ok(r) => r,
+            Err(_) => Err(EngineError::Timeout(format!("outlines-core index build exceeded {:?}", self.timeout))),
+        };
+        let mut cache = self.cache.lock().unwrap();
+        if cache.len() >= CACHE_CAPACITY {
+            cache.clear();
+        }
+        cache.insert(key, result.as_ref().map(Arc::clone).map_err(clone_err));
+        result
     }
 }
 
@@ -39,11 +106,9 @@ impl Engine for OutlinesEngine {
     }
 
     fn compile(&self, schema: &Value) -> Result<Box<dyn Session>, EngineError> {
-        let regex = json_schema::regex_from_value(schema, None, None)
-            .map_err(|e| EngineError::SchemaRejected(format!("regex generation: {e}")))?;
-        let index = Index::new(&regex, &self.vocab).map_err(|e| EngineError::SchemaRejected(format!("index: {e}")))?;
+        let index = self.index_for(schema)?;
         let state = index.initial_state();
-        Ok(Box::new(OutlinesSession { index: Arc::new(index), state, vocab_size: self.vocab_size, eos: self.eos }))
+        Ok(Box::new(OutlinesSession { index, state, vocab_size: self.vocab_size, eos: self.eos }))
     }
 }
 
