@@ -114,13 +114,24 @@ pub fn arbitrate<R: Rng>(
         if fork.feed(token).is_err() {
             continue; // a contradiction, reported by the walk itself
         }
-        match try_finish(fork.as_ref(), &full, t.tok, t.steering, t.reference, cc, rng) {
+        let mut outcome = try_finish(fork.as_ref(), &full, t.tok, t.steering, t.reference, cc, rng);
+        let mut attempts = cc.attempts;
+        if outcome == Completion::Unfinished {
+            // Deeply nested or tightly bounded schemas need more luck to close; search harder
+            // before blaming the allowing engine.
+            let deep = CompletionConfig { attempts: (cc.attempts * 4).min(32), max_steps: (cc.max_steps * 4).min(640) };
+            attempts += deep.attempts;
+            outcome = try_finish(fork.as_ref(), &full, t.tok, t.steering, t.reference, &deep, rng);
+        }
+        match outcome {
             Completion::Valid { tokens, text } => return Some((DisagreementVerdict::BlockerTooStrict, text, tokens)),
             Completion::Invalid { text, reason, .. } => {
                 evidence.get_or_insert(format!("allowing engine finished with invalid output {text:?}: {reason}"));
             }
             Completion::Unfinished => {
-                evidence.get_or_insert("no valid finish found through this token".to_string());
+                evidence.get_or_insert(format!(
+                    "no valid finish found through this token in {attempts} randomized attempts"
+                ));
             }
         }
     }
