@@ -1,0 +1,6 @@
+{"tools":[
+{"name":"read_file","description":"Read the contents of a file","inputSchema":{"type":"object","properties":{"path":{"type":"string","description":"File path"},"encoding":{"type":"string","enum":["utf-8","base64"],"default":"utf-8"}},"required":["path"],"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"}},
+{"name":"write_file","description":"Create or overwrite a file","inputSchema":{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"},"mode":{"type":"integer","minimum":0,"maximum":511}},"required":["path","content"],"additionalProperties":false}},
+{"name":"list_directory","description":"List a directory","inputSchema":{"type":"object","properties":{"path":{"type":"string"},"recursive":{"type":"boolean"},"glob":{"type":"string","pattern":"^[\\w*?./\\-\\[\\]]+$"}},"required":["path"]}},
+{"name":"search_files","description":"Search files by pattern","inputSchema":{"type":"object","properties":{"root":{"type":"string"},"patterns":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8},"exclude":{"type":"array","items":{"type":"string"}},"max_results":{"type":"integer","minimum":1,"maximum":1000}},"required":["root","patterns"]}}
+]}
