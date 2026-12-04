@@ -34,6 +34,10 @@ impl Engine for OutlinesEngine {
         "outlines-core"
     }
 
+    fn version(&self) -> String {
+        format!("outlines-core {}", env!("MASKFUZZ_OUTLINES_VERSION"))
+    }
+
     fn compile(&self, schema: &Value) -> Result<Box<dyn Session>, EngineError> {
         let regex = json_schema::regex_from_value(schema, None, None)
             .map_err(|e| EngineError::SchemaRejected(format!("regex generation: {e}")))?;

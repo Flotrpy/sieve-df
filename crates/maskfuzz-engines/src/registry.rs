@@ -30,6 +30,8 @@ mod tests {
         let tok = Tokenizer::synthetic();
         let e = build(&["llguidance".into(), "outlines".into()], &tok).unwrap();
         assert_eq!(e.iter().map(|e| e.name()).collect::<Vec<_>>(), vec!["llguidance", "outlines-core"]);
+        assert!(e[0].version().starts_with("llguidance 1."), "{}", e[0].version());
+        assert!(e[1].version().starts_with("outlines-core 0."), "{}", e[1].version());
         assert!(build(&["nope".into()], &tok).is_err());
     }
 }

@@ -47,6 +47,10 @@ impl Engine for LlguidanceEngine {
         "llguidance"
     }
 
+    fn version(&self) -> String {
+        format!("llguidance {}", env!("MASKFUZZ_LLGUIDANCE_VERSION"))
+    }
+
     fn compile(&self, schema: &Value) -> Result<Box<dyn Session>, EngineError> {
         let parser = self
             .factory
