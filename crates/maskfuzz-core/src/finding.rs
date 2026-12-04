@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::{TokenId, Tokenizer};
 
 /// Outcome of arbitrating a disagreement with the reference validator.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DisagreementVerdict {
     /// A valid document exists through the disputed token: the blocking engine is too strict.
@@ -83,7 +83,14 @@ impl Finding {
 
     /// Stable identity for de-duplication: same engine + kind (with its payload) + schema + path.
     pub fn fingerprint(&self) -> String {
-        format!("{}|{}|{}|{:?}|{}", self.engine, self.kind.label(), self.schema, self.path, serde_json::to_string(&self.kind).unwrap_or_default())
+        format!(
+            "{}|{}|{}|{:?}|{}",
+            self.engine,
+            self.kind.label(),
+            self.schema,
+            self.path,
+            serde_json::to_string(&self.kind).unwrap_or_default()
+        )
     }
 }
 
