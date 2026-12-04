@@ -7,13 +7,13 @@ use std::time::Duration;
 
 use anyhow::Result;
 use clap::Args;
+use maskfuzz_core::boundary::classify;
 use maskfuzz_core::boundary::Weights;
 use maskfuzz_core::completion::Steering;
-use maskfuzz_core::features::schema_features;
 use maskfuzz_core::guard::silence_panics;
 use maskfuzz_core::minimize::{minimize, MinimizeCtx, Minimized};
 use maskfuzz_core::shrink::ShrinkConfig;
-use maskfuzz_core::{Finding, FindingKind};
+use maskfuzz_core::{Finding, FindingKind, TokenId, Tokenizer};
 
 use crate::common;
 use crate::replay::read_findings;
@@ -35,7 +35,7 @@ pub struct ShrinkArgs {
     /// Predicate evaluations allowed per finding.
     #[arg(long, default_value_t = 400)]
     pub max_checks: usize,
-    /// Minimize at most this many findings of each (engine, kind, token, features) group.
+    /// Minimize at most this many findings of each (engine, kind, token class) group.
     #[arg(long, default_value_t = 3)]
     pub per_group: usize,
     /// Per-schema compile limit in seconds for eager engines (outlines-core).
@@ -43,14 +43,19 @@ pub struct ShrinkArgs {
     pub compile_timeout_secs: u64,
 }
 
-fn group_key(f: &Finding) -> String {
-    let token = match &f.kind {
-        FindingKind::Contradiction { token, .. } | FindingKind::Disagreement { token, .. } => token.to_string(),
-        FindingKind::DeadEnd { token, .. } => format!("{token:?}"),
+/// Coarse grouping so a run with thousands of raw findings costs a handful of minimizations:
+/// same engine, same kind, same disputed-token class. Findings that really are the same bug
+/// collapse again after minimization via `Minimized::bug_key`.
+fn group_key(f: &Finding, tok: &Tokenizer) -> String {
+    let class =
+        |t: TokenId| tok.text_bytes(t).map(|b| format!("{:?}", classify(b))).unwrap_or_else(|| "special".into());
+    let detail = match &f.kind {
+        FindingKind::Contradiction { token, .. } => class(*token),
+        FindingKind::DeadEnd { token: Some(t), .. } => class(*t),
+        FindingKind::Disagreement { token, verdict, .. } => format!("{verdict:?}/{}", class(*token)),
         _ => String::new(),
     };
-    let features: Vec<_> = schema_features(&f.schema).into_iter().collect();
-    format!("{}|{}|{}|{}", f.engine, f.kind.label(), token, features.join(","))
+    format!("{}|{}|{}", f.engine, f.kind.label(), detail)
 }
 
 pub fn shrink(args: ShrinkArgs) -> Result<()> {
@@ -69,7 +74,7 @@ pub fn shrink(args: ShrinkArgs) -> Result<()> {
 
     let mut groups: BTreeMap<String, Vec<&Finding>> = BTreeMap::new();
     for f in &all {
-        groups.entry(group_key(f)).or_default().push(f);
+        groups.entry(group_key(f, &tok)).or_default().push(f);
     }
     let cfg = ShrinkConfig { max_checks: args.max_checks };
     let mut unique: BTreeMap<String, Minimized> = BTreeMap::new();
