@@ -85,3 +85,24 @@ fn stuck_outlines_compiles_are_capped() {
     let r = outlines.compile(&json!({"type": "number"}));
     assert!(matches!(r, Err(EngineError::Transport(_))), "bug fixed upstream? or compile finished quickly");
 }
+
+#[test]
+fn llguidance_blocks_raw_del_inside_strings() {
+    let tok = Tokenizer::synthetic();
+    let schema = json!({"type": "string"});
+    let doc = "\"a\u{7f}b\""; // U+007F is legal unescaped in a JSON string
+    assert!(Reference::new(&schema).check_bytes(doc.as_bytes()).is_valid());
+    let llg = LlguidanceEngine::new(&tok).unwrap();
+    assert!(!accepts(&llg, &tok, &schema, doc), "bug fixed upstream? llguidance now allows raw DEL in strings");
+}
+
+#[test]
+fn outlines_keeps_pattern_anchors_in_its_regex() {
+    let tok = Tokenizer::synthetic();
+    let schema = json!({"type": "string", "pattern": "^https?://"});
+    let outlines = OutlinesEngine::new(&tok).unwrap();
+    assert!(
+        matches!(outlines.compile(&schema), Err(sieve_df_core::EngineError::SchemaRejected(_))),
+        "bug fixed upstream? outlines now compiles anchored patterns"
+    );
+}

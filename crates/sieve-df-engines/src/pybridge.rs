@@ -232,7 +232,8 @@ impl Session for PySession {
             .as_str()
             .and_then(hex_decode)
             .ok_or_else(|| EngineError::Transport("bad mask_hex".into()))?;
-        let words: Vec<u32> = bytes.chunks_exact(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let words: Vec<u32> =
+            bytes.chunks(4).filter(|c| c.len() == 4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
         let spec = &self.shared.spec;
         let mut mask = TokenSet::from_u32_words(spec.vocab_size, &words);
         if !spec.fold_into_eos.is_empty() {
