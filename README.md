@@ -13,7 +13,9 @@ Early work in progress. Implemented so far:
 - tokenizer loading (byte-level and byte-fallback `tokenizer.json`) plus a built-in synthetic vocabulary
 - engine adapters for `llguidance` and `outlines-core` (linked as Rust crates)
 - boundary-weighted random token walks
-- contradiction oracle: the mask allows a token, the engine rejects it when fed
+- oracles: contradiction (mask allows a token the engine rejects), dead end (an allowed token leads to an empty non-final mask), crash (engine panics, isolated and reported), invalid output (EOS allowed but jsonschema-rs says the document is invalid)
+- completion search that tries to finish an output and validates it with jsonschema-rs
+- `maskfuzz run` writes `findings.jsonl`; `maskfuzz replay` re-checks saved findings
 
 ## Quick start
 
