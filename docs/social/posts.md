@@ -71,6 +71,6 @@ https://github.com/Flotrpy/sieve-df
 | `07-pipeline.png` | 16:9 | architecture |
 | `08-terminal.png` | 16:9 | real CLI output |
 
-Every image also exists in a dark variant under `docs/images/dark/`.
+Every image also exists in a dark variant under `docs/images/dark/`, as vector SVG/PDF under `docs/images/vector/`, and has ready-made alt text in `docs/images/ALT.md`. Design rationale and sources: `docs/social/DESIGN.md`.
 
 Regenerate everything from fresh run output with `docs/social/make_images.py` (see its docstring).

@@ -8,11 +8,11 @@
 
 Every number and every headline is computed from those files; nothing is typed in by hand.
 
-Design notes (see docs/social/DESIGN.md): editorial layout on warm paper, a headline that
-states the finding, direct labels instead of legends, hairline grid, one fixed colour per
-engine from a colour-blind-checked palette, light and dark variants. Fonts live in
-docs/social/fonts (Newsreader, JetBrains Mono; both SIL OFL) next to system Inter.
-Needs only matplotlib.
+Design notes (see docs/social/DESIGN.md): neutral white figure style in the manner of a
+journal, a headline that states the key message, numbered figures with captions, direct
+labels, one fixed colour per engine from the Okabe-Ito colour-blind-safe palette, light and
+dark variants, PNG plus vector SVG/PDF output. Fonts: Inter (system) and JetBrains Mono for
+code, from docs/social/fonts (SIL OFL). Needs only matplotlib.
 """
 import json
 import re
@@ -24,6 +24,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+matplotlib.rcParams["svg.fonttype"] = "path"
+matplotlib.rcParams["pdf.fonttype"] = 42
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import font_manager
@@ -33,19 +35,20 @@ from matplotlib.patches import Rectangle
 HERE = Path(__file__).parent
 for f in list((HERE / "fonts").glob("*.ttf")) + list(Path("/usr/share/fonts/opentype/inter").glob("Inter-*.otf")):
     font_manager.fontManager.addfont(str(f))
-SANS, SERIF, MONO = "Inter", "Newsreader 16pt 16pt", "JetBrains Mono"
+SANS, MONO = "Inter", "JetBrains Mono"
+SERIF = SANS  # headlines use the same neutral sans as the rest
 
 ENGINES = ["llguidance", "outlines-core", "xgrammar", "llama.cpp"]
 THEMES = {
     "light": dict(
-        bg="#fbfaf7", ink="#141414", ink2="#5f5f5a", hair="#dcd8cf", panel="#f1efe8", accent="#c2410c",
-        engine={"llguidance": "#257de0", "outlines-core": "#f47230", "xgrammar": "#00b894", "llama.cpp": "#f2a600"},
-        ramp=["#f1efe8", "#bcd6f4", "#6fa8ea", "#257de0", "#16529a"], term_bg="#161616", term_fg="#ececec", term_dim="#8a8a85",
+        bg="#ffffff", ink="#111111", ink2="#555555", hair="#d9d9d9", panel="#f4f5f7", accent="#c00000",
+        engine={"llguidance": "#0072B2", "outlines-core": "#D55E00", "xgrammar": "#009E73", "llama.cpp": "#E69F00"},
+        ramp=["#eef4fa", "#b9d4ea", "#6aa6d1", "#0072B2", "#00436b"], term_bg="#14161a", term_fg="#ececec", term_dim="#8d9097",
     ),
     "dark": dict(
-        bg="#191919", ink="#efefef", ink2="#9c9c9c", hair="#333333", panel="#222222", accent="#ff8a5c",
+        bg="#191919", ink="#efefef", ink2="#a3a3a3", hair="#333333", panel="#242424", accent="#ff6b6b",
         engine={"llguidance": "#338ced", "outlines-core": "#e76624", "xgrammar": "#00a888", "llama.cpp": "#d28e05"},
-        ramp=["#222222", "#1b3f6e", "#255f9f", "#338ced", "#a9d2f8"], term_bg="#101010", term_fg="#efefef", term_dim="#8a8a85",
+        ramp=["#242424", "#1b3f6e", "#255f9f", "#338ced", "#a9d2f8"], term_bg="#101010", term_fg="#efefef", term_dim="#8a8a85",
     ),
 }
 T = THEMES["light"]
@@ -61,31 +64,44 @@ def txt(fig, x, y, s, size=12, color=None, family=SANS, weight="normal", ha="lef
     return fig.text(x, y, s, fontsize=size, color=color or T["ink"], family=family, fontweight=weight, ha=ha, va=va, fontstyle=style, **kw)
 
 
+FIG = {"n": 0}
+
+
 def frame(fig, kicker, headline, sub=None, source=None, wide=True):
-    """Common editorial furniture: kicker, finding-stating headline, subhead, source line, wordmark."""
+    """Journal-style furniture: figure label, a headline stating the key message, a subtitle,
+    and a caption line at the bottom (what is plotted and where it comes from)."""
     m = 0.06
-    txt(fig, m, 0.915, kicker.upper(), size=10.5, color=T["ink2"], family=MONO, weight="medium")
-    txt(fig, m, 0.845, headline, size=30 if wide else 26, family=SERIF, weight="medium", va="center", linespacing=1.15)
+    FIG["n"] += 1
+    txt(fig, m, 0.915, f"Figure {FIG['n']}", size=11, color=T["ink"], weight="semibold")
+    txt(fig, m + 0.058, 0.915, kicker, size=11, color=T["ink2"])
+    txt(fig, m, 0.845, headline, size=27 if wide else 24, weight="semibold", va="center", linespacing=1.15)
     if sub:
-        txt(fig, m, 0.775, sub, size=13.5, color=T["ink2"])
-    fig.add_artist(plt.Line2D([m, 1 - m], [0.065, 0.065], color=T["hair"], lw=1, transform=fig.transFigure))
+        txt(fig, m, 0.778, sub, size=13.5, color=T["ink2"])
+    fig.add_artist(plt.Line2D([m, 1 - m], [0.075, 0.075], color=T["hair"], lw=1, transform=fig.transFigure))
     if source:
-        txt(fig, m, 0.04, source, size=9.5, color=T["ink2"], va="center")
-    txt(fig, 1 - m, 0.04, "sieve-df", size=11, family=MONO, weight="medium", ha="right", va="center")
+        txt(fig, m, 0.045, source, size=9.5, color=T["ink2"], va="center")
+    txt(fig, 1 - m, 0.045, "sieve-df", size=10.5, color=T["ink2"], weight="semibold", ha="right", va="center")
 
 
 def style_axes(ax, grid="x"):
     ax.set_facecolor(T["bg"])
-    for s in ax.spines.values():
-        s.set_visible(False)
-    ax.tick_params(colors=T["ink2"], length=0, labelsize=10.5)
-    ax.grid(axis=grid, color=T["hair"], linewidth=0.9)
+    for name, sp in ax.spines.items():
+        sp.set_visible(name == "bottom")
+        sp.set_color(T["ink"])
+        sp.set_linewidth(1)
+    ax.tick_params(colors=T["ink2"], length=4, width=1, labelsize=10.5)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis=grid, color=T["hair"], linewidth=0.8)
     ax.set_axisbelow(True)
 
 
 def save(fig, out, name):
     p = Path(out) / name
     fig.savefig(p, facecolor=T["bg"], dpi=DPI)
+    vec = Path(out) / "vector"
+    vec.mkdir(exist_ok=True)
+    for ext in ("svg", "pdf"):
+        fig.savefig(vec / (p.stem + "." + ext), facecolor=T["bg"])
     plt.close(fig)
     print("wrote", p)
 
@@ -109,15 +125,15 @@ def hero(stats, mins, out, note):
     fig = canvas()
     schemas, walks, raw = totals(stats)
     engines = [e for e in ENGINES if e in stats["engines"]]
-    txt(fig, 0.06, 0.915, "OPEN SOURCE  ·  RUST  ·  MIT", size=10.5, color=T["ink2"], family=MONO, weight="medium")
-    txt(fig, 0.06, 0.74, "sieve-df", size=88, family=SERIF, weight="semibold")
-    txt(fig, 0.06, 0.60, "A fuzzer for the token masks of LLM structured-output engines.", size=24, family=SERIF, style="italic", weight="normal")
-    txt(fig, 0.06, 0.545, "No model weights: a tokenizer.json, random token walks, and jsonschema-rs as the judge.", size=13.5, color=T["ink2"])
+    txt(fig, 0.06, 0.915, "Open source  ·  Rust  ·  MIT license", size=11, color=T["ink2"])
+    txt(fig, 0.06, 0.745, "sieve-df", size=80, weight="bold")
+    txt(fig, 0.06, 0.615, "A fuzzer for the token masks of LLM structured-output engines", size=23, weight="medium")
+    txt(fig, 0.06, 0.56, "No model weights: a tokenizer.json, random token walks, and jsonschema-rs as the judge.", size=13.5, color=T["ink2"])
     # ledger
     cols = [("engine", 0.06, "left"), ("walks", 0.40, "right"), ("raw findings", 0.53, "right"), ("invalid outputs", 0.68, "right"), ("too strict", 0.80, "right"), ("too loose", 0.92, "right")]
-    y0 = 0.42
+    y0 = 0.44
     for name, x, ha in cols:
-        txt(fig, x, y0, name, size=10, color=T["ink2"], family=MONO, ha=ha)
+        txt(fig, x, y0, name, size=11, color=T["ink2"], weight="semibold", ha=ha)
     fig.add_artist(plt.Line2D([0.06, 0.94], [y0 - 0.018, y0 - 0.018], color=T["ink"], lw=1.2, transform=fig.transFigure))
     for i, e in enumerate(engines):
         s = stats["engines"][e]
@@ -126,10 +142,10 @@ def hero(stats, mins, out, note):
         txt(fig, 0.077, y, e, size=14, weight="medium", va="center")
         vals = [s["walks"], sum(s["by_kind"].values()), s["by_kind"].get("invalid_output", 0), s["by_kind"].get("too_strict", 0), s["by_kind"].get("too_loose", 0)]
         for (name, x, ha), v in zip(cols[1:], vals):
-            txt(fig, x, y, f"{v:,}", size=14, family=MONO, ha=ha, va="center", color=T["ink"] if v else T["ink2"])
+            txt(fig, x, y, f"{v:,}", size=14.5, ha=ha, va="center", color=T["ink"] if v else T["ink2"])
         fig.add_artist(plt.Line2D([0.06, 0.94], [y - 0.035, y - 0.035], color=T["hair"], lw=0.9, transform=fig.transFigure))
     txt(fig, 0.06, 0.072, f"{schemas} schemas · {walks:,} walks · {raw:,} raw findings · {len(mins)} minimized bugs", size=10.5, color=T["ink2"], va="center")
-    txt(fig, 0.94, 0.072, "github.com/Flotrpy/sieve-df", size=10.5, family=MONO, ha="right", va="center")
+    txt(fig, 0.94, 0.072, "github.com/Flotrpy/sieve-df", size=10.5, color=T["ink2"], ha="right", va="center")
     save(fig, out, "01-hero.png")
 
 
@@ -144,15 +160,16 @@ def by_kind(stats, out):
     frame(fig, "findings by verdict", f"Invalid outputs: {parts}", "Distinct raw findings per oracle verdict. Same schemas, same walks for every engine.", "Source: sieve-df run on the bundled schemas and 4 mutants each, synthetic vocabulary.")
     xmax = max(stats["engines"][e]["by_kind"].get(k, 0) for e in engines for k in present)
     n = len(engines)
-    left, width, gap = 0.06, (0.88 - 0.03 * (n - 1)) / n, 0.03
+    gutter, gap = 0.125, 0.035
+    width = (0.88 - gutter - gap * (n - 1)) / n  # identical widths: bar lengths are comparable across panels
     for j, e in enumerate(engines):
-        ax = fig.add_axes([left + j * (width + gap) + (0.115 if j == 0 else 0.0), 0.13, width - (0.115 if j == 0 else 0.0), 0.56])
+        ax = fig.add_axes([0.06 + gutter + j * (width + gap), 0.13, width, 0.56])
         style_axes(ax)
         vals = [stats["engines"][e]["by_kind"].get(k, 0) for k in present]
         ys = np.arange(len(present))
         ax.barh(ys, vals, height=0.58, color=T["engine"][e], zorder=3)
         for y, v in zip(ys, vals):
-            ax.text(v + xmax * 0.02, y, f"{v}", va="center", fontsize=11.5, color=T["ink"] if v else T["ink2"], family=MONO)
+            ax.text(v + xmax * 0.02, y, f"{v}", va="center", fontsize=11.5, color=T["ink"] if v else T["ink2"])
         ax.set_xlim(0, xmax * 1.18)
         ax.set_ylim(len(present) - 0.5, -0.5)
         ax.set_xticks([])
@@ -160,7 +177,7 @@ def by_kind(stats, out):
         ax.set_yticks(ys if j == 0 else [])
         if j == 0:
             ax.set_yticklabels([k.replace("_", " ") for k in present], fontsize=12, color=T["ink"])
-        ax.set_title(e, loc="left", fontsize=14, fontweight="medium", color=T["ink"], pad=12, family=SANS)
+        ax.set_title(f"{'ABCD'[j]}   {e}", loc="left", fontsize=13.5, fontweight="semibold", color=T["ink"], pad=12, family=SANS)
         ax.axvline(0, color=T["ink"], lw=1)
     save(fig, out, "02-findings-by-verdict.png")
 
@@ -179,7 +196,7 @@ def heatmap(stats, out):
         c = stats["engines"][e]["by_feature"].get(f, {"tested": 0, "findings": 0})
         return c["findings"] / c["tested"] if c["tested"] else 0.0
 
-    feats = sorted(feats, key=lambda f: -max(rate(e, f) for e in engines))[:12]
+    feats = sorted(feats, key=lambda f: -max(rate(e, f) for e in engines))[:9]
     mat = np.array([[rate(e, f) for e in engines] for f in feats])
     tested = np.array([[stats["engines"][e]["by_feature"].get(f, {}).get("tested", 0) for e in engines] for f in feats])
     i, j = np.unravel_index(mat.argmax(), mat.shape)
@@ -194,8 +211,8 @@ def heatmap(stats, out):
             frac = mat[a, b] / mat.max()
             on_dark = frac > 0.55 if T is THEMES["light"] else frac > 0.62
             col = "#ffffff" if (T is THEMES["light"] and on_dark) else (T["ink"] if T is THEMES["light"] else ("#101010" if on_dark else T["ink"]))
-            ax.text(b, a - 0.07, f"{mat[a, b]:.1f}", ha="center", va="center", fontsize=14, family=MONO, fontweight="medium", color=col)
-            ax.text(b, a + 0.3, f"n={tested[a, b]}", ha="center", va="center", fontsize=8.5, family=MONO, color=col, alpha=0.7)
+            ax.text(b, a - 0.07, f"{mat[a, b]:.1f}", ha="center", va="center", fontsize=14, fontweight="semibold", color=col)
+            ax.text(b, a + 0.3, f"n={tested[a, b]}", ha="center", va="center", fontsize=8.5, color=col, alpha=0.75)
     ax.set_xticks(range(len(engines)))
     ax.set_xticklabels(engines, fontsize=12.5, color=T["ink"], fontweight="medium")
     ax.xaxis.tick_top()
@@ -230,7 +247,7 @@ def shrinker(mins, out):
         ax.plot([b, a], [i, i], color=c, lw=2.2, alpha=0.5, solid_capstyle="round", zorder=2)
         ax.scatter([a], [i], s=60, color=T["bg"], edgecolor=c, linewidth=1.8, zorder=3)
         ax.scatter([b], [i], s=60, color=c, zorder=4)
-        ax.text(a * 1.08, i, f"{a / b:.0f}x", va="center", fontsize=10, color=T["ink2"], family=MONO)
+        ax.text(a * 1.08, i, f"{a / b:.0f}x", va="center", fontsize=10, color=T["ink2"])
     ax.set_yticks(range(len(rows)))
     ax.set_yticklabels([f"{m['finding']['engine']}  {kind_label(m['finding'])}" for m in rows], fontsize=10.5, color=T["ink"])
     ax.set_ylim(len(rows) - 0.5, -0.5)
@@ -252,7 +269,7 @@ def latency(bench, out, note):
     engines = sorted([e for e in ENGINES if e in bench], key=lambda e: bench[e]["mask_us_p50"])
     fast, slow = engines[0], engines[-1]
     fig = canvas()
-    frame(fig, "mask latency", f"{fast} computes a mask {bench[slow]['mask_us_p50'] / bench[fast]['mask_us_p50']:,.0f}x faster than {slow}", "Median (dot) and 95th percentile (ring) time to compute one token mask. Log scale.", f"Source: sieve-df bench, {note}. {slow} runs through a Python bridge.")
+    frame(fig, "mask latency", f"Median time per mask: {fmt_us(bench[fast]['mask_us_p50'])} for {fast}, {fmt_us(bench[slow]['mask_us_p50'])} for {slow}", "Median (dot) and 95th percentile (ring) time to compute one token mask. Log scale.", f"Source: sieve-df bench, {note}. {slow} runs through a Python bridge.")
     ax = fig.add_axes([0.19, 0.13, 0.75, 0.52])
     style_axes(ax)
     ax.set_xscale("log")
@@ -262,7 +279,7 @@ def latency(bench, out, note):
         ax.plot([p50, p95], [i, i], color=c, lw=3, alpha=0.5, solid_capstyle="round", zorder=2)
         ax.scatter([p95], [i], s=90, color=T["bg"], edgecolor=c, linewidth=2.2, zorder=3)
         ax.scatter([p50], [i], s=150, color=c, zorder=4)
-        ax.text(p95 * 1.4, i, f"{fmt_us(p50)}  ·  p95 {fmt_us(p95)}", va="center", fontsize=11.5, color=T["ink"], family=MONO)
+        ax.text(p95 * 1.4, i, f"{fmt_us(p50)}  ·  p95 {fmt_us(p95)}", va="center", fontsize=11.5, color=T["ink"])
     ax.set_yticks(range(len(engines)))
     ax.set_yticklabels(engines, fontsize=13, color=T["ink"], fontweight="medium")
     ax.set_ylim(len(engines) - 0.5, -0.5)
@@ -288,12 +305,12 @@ def bug_card(mins, out):
     frame(fig, f"{f['engine']}  ·  {kind_label(f)}", "One minimal reproduction, found and reduced automatically", f"{m['original_path_len']} tokens and {m['original_schema_bytes']} schema bytes reduced to {len(f['path'])} tokens and {len(json.dumps(f['schema'], separators=(',', ':')))} bytes.", "Source: sieve-df shrink. Every bug gets a markdown issue draft like this one.")
     # left panel: schema
     fig.add_artist(Rectangle((0.06, 0.12), 0.42, 0.56, color=T["panel"], transform=fig.transFigure))
-    txt(fig, 0.078, 0.655, "SCHEMA", size=9.5, color=T["ink2"], family=MONO, weight="medium")
+    txt(fig, 0.078, 0.655, "Schema", size=11, color=T["ink2"], weight="semibold")
     lines = json.dumps(f["schema"], indent=2, ensure_ascii=False).splitlines()[:15]
     txt(fig, 0.078, 0.625, "\n".join(lines), size=11.5, family=MONO, va="top", linespacing=1.5)
     # right panel: output with the offending character marked
     fig.add_artist(Rectangle((0.52, 0.12), 0.42, 0.56, color=T["panel"], transform=fig.transFigure))
-    txt(fig, 0.538, 0.655, "OUTPUT THE MASK ACCEPTED", size=9.5, color=T["ink2"], family=MONO, weight="medium")
+    txt(fig, 0.538, 0.655, "Output the mask accepted", size=11, color=T["ink2"], weight="semibold")
     out_text = f["path_text"].replace("\n", "\\n")
     mm = re.search(r"column (\d+)", reason)
     col = int(mm.group(1)) - 1 if mm and "\\n" not in out_text[: int(mm.group(1))] else None
@@ -303,8 +320,8 @@ def bug_card(mins, out):
         cw = 0.0107 * size_pt / 17 * 0.6 / 0.6  # advance of one mono glyph in figure coords at this size
         cw = size_pt * 0.6 / 72 / 16
         fig.add_artist(plt.Line2D([x0 + col * cw, x0 + (col + 1) * cw], [y0 - 0.012, y0 - 0.012], color=T["accent"], lw=3, transform=fig.transFigure))
-    txt(fig, 0.538, 0.47, "JSONSCHEMA-RS", size=9.5, color=T["ink2"], family=MONO, weight="medium")
-    txt(fig, 0.538, 0.435, "\n".join(re.findall(r".{1,44}(?:\s|$)", reason))[:200] or "", size=14.5, family=SERIF, va="top", color=T["ink"], linespacing=1.35)
+    txt(fig, 0.538, 0.47, "jsonschema-rs says", size=11, color=T["ink2"], weight="semibold")
+    txt(fig, 0.538, 0.435, "\n".join(re.findall(r".{1,44}(?:\s|$)", reason))[:200] or "", size=14, va="top", color=T["ink"], linespacing=1.4)
     txt(fig, 0.538, 0.22, "The mask allowed EOS, so the engine considers this\ndocument complete. The reference validator disagrees.", size=11.5, color=T["ink2"], va="top", linespacing=1.5)
     save(fig, out, "06-bug-card.png")
 
@@ -326,8 +343,8 @@ def pipeline(out):
     for i, (t, d) in enumerate(steps):
         x = 0.06 + i * w
         fig.add_artist(plt.Line2D([x, x + w - 0.014], [0.62, 0.62], color=T["ink"], lw=1.4, transform=fig.transFigure))
-        txt(fig, x, 0.575, f"{i + 1:02d}", size=11, family=MONO, color=T["ink2"], weight="medium")
-        txt(fig, x, 0.515, t, size=19, family=SERIF, weight="medium", va="center")
+        txt(fig, x, 0.575, f"{i + 1}", size=12, color=T["ink2"], weight="semibold")
+        txt(fig, x, 0.515, t, size=18, weight="semibold", va="center")
         txt(fig, x, 0.46, "\n".join(re.findall(r".{1,22}(?:\s|$)", d)), size=11, color=T["ink2"], va="top", linespacing=1.55)
     save(fig, out, "07-pipeline.png")
 
@@ -344,7 +361,7 @@ def terminal(run, out):
     if not blocks:
         return
     fig = canvas()
-    frame(fig, "real output", "What a run looks like", "Unedited output from the same run as the other images (long paths shortened).", "Source: sieve-df run, then sieve-df shrink.")
+    frame(fig, "real output", "What a run looks like", "Unedited output from the same run as the other figures (one long path shortened).", "Caption: terminal output of sieve-df run followed by sieve-df shrink.")
     rows = sum(2 + len(b[1]) for b in blocks)
     h = 0.05 + rows * 0.046
     top = 0.70
@@ -366,14 +383,14 @@ def square(stats, mins, out):
     fig = canvas(10.8, 10.8)
     schemas, walks, raw = totals(stats)
     engines = [e for e in ENGINES if e in stats["engines"]]
-    txt(fig, 0.08, 0.93, "OPEN SOURCE  ·  RUST  ·  MIT", size=10, color=T["ink2"], family=MONO, weight="medium")
-    txt(fig, 0.08, 0.80, "sieve-df", size=70, family=SERIF, weight="semibold")
-    txt(fig, 0.08, 0.71, "A fuzzer for the token masks\nof LLM structured-output engines.", size=24, family=SERIF, style="italic", va="top", linespacing=1.25)
+    txt(fig, 0.08, 0.93, "Open source  ·  Rust  ·  MIT license", size=11, color=T["ink2"])
+    txt(fig, 0.08, 0.80, "sieve-df", size=66, weight="bold")
+    txt(fig, 0.08, 0.71, "A fuzzer for the token masks\nof LLM structured-output engines", size=22, weight="medium", va="top", linespacing=1.3)
     y = 0.50
     for label, val in (("schemas", schemas), ("token walks", walks), ("raw findings", raw), ("minimized bugs", len(mins))):
         fig.add_artist(plt.Line2D([0.08, 0.92], [y + 0.035, y + 0.035], color=T["hair"], lw=1, transform=fig.transFigure))
         txt(fig, 0.08, y, label, size=14, color=T["ink2"], va="center")
-        txt(fig, 0.92, y, f"{val:,}", size=28, family=SERIF, weight="medium", ha="right", va="center")
+        txt(fig, 0.92, y, f"{val:,}", size=26, weight="semibold", ha="right", va="center")
         y -= 0.085
     fig.add_artist(plt.Line2D([0.08, 0.92], [y + 0.035, y + 0.035], color=T["hair"], lw=1, transform=fig.transFigure))
     x = 0.08
@@ -381,13 +398,37 @@ def square(stats, mins, out):
         fig.add_artist(Rectangle((x, 0.108), 0.014, 0.014, color=T["engine"][e], transform=fig.transFigure))
         txt(fig, x + 0.022, 0.115, e, size=12.5, va="center")
         x += 0.022 + 0.0105 * len(e) + 0.035
-    txt(fig, 0.08, 0.05, "github.com/Flotrpy/sieve-df", size=11, family=MONO, color=T["ink2"], va="center")
+    txt(fig, 0.08, 0.05, "github.com/Flotrpy/sieve-df", size=11, color=T["ink2"], va="center")
     save(fig, out, "square-hero.png")
+
+
+def write_alt(stats, mins, bench, out):
+    schemas, walks, raw = totals(stats)
+    engines = [e for e in ENGINES if e in stats["engines"]]
+    inv = ", ".join(f"{e} {stats['engines'][e]['by_kind'].get('invalid_output', 0)}" for e in engines)
+    lat = ", ".join(f"{e} {fmt_us(bench[e]['mask_us_p50'])}" for e in ENGINES if e in bench)
+    lines = [
+        "# Alt text",
+        "",
+        "Plain-language descriptions for screen readers and for post alt-text fields.",
+        "",
+        f"- `01-hero.png`: Title card for sieve-df, a fuzzer for LLM structured-output engines, with a table of {schemas} schemas, {walks:,} walks, {raw:,} raw findings and {len(mins)} minimized bugs split by engine ({', '.join(engines)}).",
+        f"- `02-findings-by-verdict.png`: Three bar panels, one per engine, counting findings by verdict. Invalid outputs: {inv}.",
+        "- `03-feature-heatmap.png`: Heatmap of findings per schema for nine JSON Schema features across the engines; darker blue means more findings.",
+        f"- `04-shrinker.png`: Dot plot of schema size before and after minimization for the 14 bugs that shrank most; {len(mins)} bugs were minimized in total.",
+        f"- `05-latency.png`: Dot plot of median and 95th-percentile mask computation time per engine on a log scale. Medians: {lat}.",
+        "- `06-bug-card.png`: A minimal JSON Schema next to the output an engine's mask accepted, with the character the reference validator rejects underlined.",
+        "- `07-pipeline.png`: Six numbered steps: schemas, walks, oracles, arbitration, shrinker, report.",
+        "- `08-terminal.png`: Terminal output of a sieve-df run and shrink command with the per-engine result table.",
+        "- `square-hero.png`: Square version of the title card with the headline counts.",
+    ]
+    (Path(out) / "ALT.md").write_text("\n".join(lines) + "\n")
 
 
 def render_all(theme, run, shrunk, bench, out, note):
     global T
     T = THEMES[theme]
+    FIG['n'] = 0
     Path(out).mkdir(parents=True, exist_ok=True)
     stats = json.load(open(Path(run) / "stats.json"))
     mins = [json.loads(l) for l in open(Path(shrunk) / "minimized.jsonl") if l.strip()]
@@ -401,6 +442,8 @@ def render_all(theme, run, shrunk, bench, out, note):
     pipeline(out)
     terminal(run, out)
     square(stats, mins, out)
+    if theme == "light":
+        write_alt(stats, mins, b, out)
 
 
 if __name__ == "__main__":
