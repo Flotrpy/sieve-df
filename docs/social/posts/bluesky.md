@@ -1,0 +1,1 @@
+I built sieve-df, a Rust fuzzer for the token masks of LLM structured-output engines (llguidance, outlines-core, XGrammar, llama.cpp). No model weights: a tokenizer.json, random walks and jsonschema-rs as the judge. github.com/Flotrpy/sieve-df

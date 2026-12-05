@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sieve-df launch posts: copy and paste</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#fff; --ink:#111; --muted:#555; --line:#d9d9d9; --panel:#f4f5f7; --accent:#0072B2; --warn:#b00020; --ok:#006b4f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#191919; --ink:#efefef; --muted:#a3a3a3; --line:#333; --panel:#242424; --accent:#4da3e0; --warn:#ff6b6b; --ok:#3ddc97; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .base { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:14px 16px; background:var(--panel); border:1px solid var(--line); border-radius:6px; margin-bottom:24px; }
+  .base label { font-weight:600; font-size:13px; }
+  .base input { flex:1; min-width:260px; font: 13px ui-monospace, "JetBrains Mono", Menlo, monospace; padding:7px 9px; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink); }
+  .base .hint { flex-basis:100%; font-size:12.5px; color:var(--muted); margin:0; }
+  nav { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:24px; overflow-x:auto; }
+  nav button { appearance:none; background:none; border:0; border-bottom:2px solid transparent; padding:10px 14px; font:inherit; font-weight:500; color:var(--muted); cursor:pointer; white-space:nowrap; }
+  nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--ink); }
+  nav button:focus-visible, .btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  section[hidden] { display:none; }
+  .block { margin-bottom:22px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:6px; flex-wrap:wrap; }
+  .label { font-weight:600; font-size:13px; }
+  .meta { font-size:12.5px; color:var(--muted); }
+  .meta.over { color:var(--warn); font-weight:600; }
+  pre.text { margin:0; padding:14px 16px; background:var(--panel); border:1px solid var(--line); border-radius:6px; white-space:pre-wrap; word-wrap:break-word; font: 13px/1.6 ui-monospace, "JetBrains Mono", Menlo, monospace; max-height:440px; overflow:auto; }
+  pre.text.short { max-height:none; }
+  .btn { appearance:none; font:inherit; font-size:13px; font-weight:600; padding:7px 14px; border:1px solid var(--ink); border-radius:4px; background:var(--ink); color:var(--bg); cursor:pointer; }
+  .btn.ghost { background:transparent; color:var(--ink); border-color:var(--line); }
+  .btn.ghost:hover { background:var(--panel); }
+  .btn.done { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .tweet { border:1px solid var(--line); border-radius:6px; padding:14px 16px; margin-bottom:12px; }
+  .tweet .top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+  .tweet p { margin:0 0 10px; white-space:pre-wrap; }
+  .chip { display:inline-block; font:12px ui-monospace, Menlo, monospace; background:var(--panel); border:1px solid var(--line); border-radius:3px; padding:2px 7px; color:var(--muted); }
+  ol.steps { margin:0 0 22px; padding-left:20px; color:var(--muted); font-size:14px; }
+  ol.steps li { margin:2px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  td code { font: 12.5px ui-monospace, Menlo, monospace; }
+  .note { font-size:13px; color:var(--muted); border-left:3px solid var(--line); padding:2px 0 2px 12px; margin:0 0 22px; }
+  footer { margin-top:48px; color:var(--muted); font-size:12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>sieve-df launch posts</h1>
+  <p class="sub">Ready-to-paste copy for DEV, X, Bluesky, LinkedIn, Hacker News and Reddit. Every number comes from the real run in the repo; limits are stated in each post.</p>
+
+  <div class="base">
+    <label for="base">Image base URL</label>
+    <input id="base" type="text" spellcheck="false" autocomplete="off">
+    <p class="hint">Where the images are hosted. It starts on the working branch; after merging, switch <code>claude/affectionate-archimedes-6symzs</code> to <code>main</code>. On DEV you can also drag the files from <code>docs/images/</code> into the editor instead.</p>
+  </div>
+
+  <nav role="tablist" id="tabs"></nav>
+  <div id="panels"></div>
+  <footer>Source files: <code>docs/social/posts/</code>. Rebuild this page with <code>python3 docs/social/build_copy_page.py</code>.</footer>
+</div>
+
+<script>
+const DATA = {"devto": {"title": "I fuzzed four LLM structured-output engines without loading a model. The hard part was stopping my fuzzer from lying", "tags": "ai, rust, opensource, testing", "front": "title: I fuzzed four LLM structured-output engines without loading a model. The hard part was stopping my fuzzer from lying\npublished: false\ntags: ai, rust, opensource, testing\ncover_image: {{IMG}}/01-hero.png", "body": "## The idea\n\nStructured-output engines (llguidance, outlines-core, XGrammar, llama.cpp's grammar sampler) turn a JSON Schema into a **token mask** that is applied at every decoding step. If the mask blocks a token that leads to valid JSON, the model can never write a valid document. If it allows a token that cannot lead to valid JSON, the model writes an invalid one.\n\nI wanted to test that mask directly, for $0, without any model weights. The tool is **sieve-df**, written in Rust:\n\nCode, data and every result: [github.com/Flotrpy/sieve-df](https://github.com/Flotrpy/sieve-df)\n\n## How it works\n\nIt only needs a `tokenizer.json` (I used Qwen2.5's). It does random walks over each engine's mask, weighted toward the tokens where mask bugs cluster: `\":`, `\"},{\"`, leading-space tokens, escapes.\n\n![The six steps: schemas, walks, oracles, arbitration, shrinker, report]({{IMG}}/07-pipeline.png)\n\nAt every step it checks:\n\n- **Contradiction:** the mask allows a token, but the engine rejects it when it is fed.\n- **Dead end:** an allowed token leads to a state with no allowed tokens and no way to finish.\n- **Invalid output:** the engine allows end-of-text, but jsonschema-rs says the document violates the schema.\n- **Disagreement:** two engines differ on one token. To decide who is right, it tries to finish the output and validates the result. A valid finish exists, so the engine that blocked the token is too strict. No valid finish could be produced, so the engine that allowed it is too loose.\n- **Crash and hang**, each isolated so one bad schema doesn't end the run.\n\nEvery bug is then shrunk to a minimal schema plus token path and written as a markdown issue draft. llguidance and outlines-core are linked as Rust crates. XGrammar and llama.cpp run through a small Python subprocess that speaks JSON lines.\n\n## First results\n\nOne run: 84 schemas (bundled examples, MCP tool schemas and mutated variants), 1,175 random walks, a 300-token synthetic vocabulary.\n\n| Engine | Walks | Raw findings | Invalid outputs | Too strict | Too loose |\n|---|---:|---:|---:|---:|---:|\n| llguidance 1.9.1 | 360 | 527 | 0 | 527 | 0 |\n| outlines-core 0.2.14 | 395 | 877 | 154 | 551 | 171 |\n| XGrammar 0.2.9 | 420 | 208 | 40 | 108 | 60 |\n\n![Findings by verdict, one panel per engine]({{IMG}}/02-findings-by-verdict.png)\n\nRead those as raw findings, not bugs. The same root cause shows up again and again, which is why the shrinker matters: **1,612 raw findings collapsed into 79 distinct minimized bugs** (llguidance 7, outlines-core 37, XGrammar 35).\n\n## What it found\n\nFive of these are pinned by tests in the repo, so they fail loudly when an upstream release fixes them:\n\n| Engine | Finding | Minimal schema |\n|---|---|---|\n| outlines-core | Quotes in property names are not escaped: the mask accepts `{\"a\"b\":true}`, which isn't JSON | `{\"properties\":{\"a\\\"b\":{\"type\":\"boolean\"}},\"required\":[\"a\\\"b\"]}` |\n| outlines-core | `minimum` is ignored (`-5` is accepted) | `{\"type\":\"integer\",\"minimum\":0}` |\n| outlines-core | Compilation blows up | `{\"type\":\"object\"}` |\n| outlines-core | `pattern` anchors stay in the regex, so the schema is rejected | `{\"type\":\"string\",\"pattern\":\"^https?://\"}` |\n| llguidance | A raw DEL character inside a string is blocked, although it is legal JSON | `{\"type\":\"string\"}` |\n\n![A minimal reproduction: the schema, the output the mask accepted, and the character jsonschema-rs rejects]({{IMG}}/06-bug-card.png)\n\nOther candidates (XGrammar blocking `0` right after `-`, partial UTF-8 bytes in strings, some `\\u` hex digits in llguidance) still need minimal reproductions before I'd call them bugs.\n\n## Where my fuzzer lied to me\n\nThis was most of the work. Each of these produced hundreds of confident, wrong findings:\n\n1. **Floats the reference can't hold.** `1e999999` is valid JSON, but the Rust JSON parser can't represent it, so valid output looked invalid. Now classified as \"indeterminate\".\n2. **A default I didn't know about.** XGrammar's `strict_mode` defaults to forbidding additional properties, which looked like thousands of \"too strict\" findings. Engine configuration is part of the comparison; I now run it with `strict_mode=False` to follow the spec.\n3. **Policy, not bugs.** Engines legitimately differ on how much insignificant whitespace they allow. A tiny JSON lexer now tells whether a token puts whitespace outside a string, and those disputes are skipped.\n4. **\"Too loose\" from giving up.** My completion search would fail to close deeply nested documents and then blame the engine. It now searches much harder (up to 32 attempts of 640 steps) before concluding anything. It is still a heuristic: \"no valid finish found\" is not a proof.\n5. **My own hang handling.** outlines-core builds its regex DFA without a limit, so `{\"type\":\"object\"}` explodes. I ran compilation on a thread with a timeout, but threads can't be cancelled, and the abandoned ones ate CPU and, in one run, about 68% of 16 GB of memory. The fix was to check the DFA size up front against a 64 MiB budget and cap the number of stuck threads.\n\n## What I'd tell myself at the start\n\n- The judge matters more than the fuzzer. Validating a *finished* document with jsonschema-rs is a sound oracle; most of my early noise came from places where I had no sound judge.\n- Separate bugs from policy before you count anything.\n- Bound everything that can hang. In Rust you can't kill a thread, so detect the blow-up before it starts.\n- Shrink before you read. Raw counts are meaningless; minimal cases are readable.\n- Pin every bug with a test that fails when upstream fixes it.\n\n![Schema size before and after minimization]({{IMG}}/04-shrinker.png)\n\n## Honest limits\n\n- The walks use a 300-token synthetic vocabulary. Qwen2.5's 151,665-token vocabulary was only used for the latency numbers, so tokenization-specific bugs on a real vocabulary are mostly untested.\n- One run, fixed seed, no error bars. Raw counts are not bug counts.\n- \"Too loose\" verdicts rest on a random search. Treat them as leads.\n- The llama.cpp engine works but wasn't part of the main run: its masks take about 17 ms per call through the Python bridge on a 150k vocabulary, and 3 of the 8 schemas in my benchmark did not complete.\n- Nothing here has been reported upstream or confirmed by the maintainers yet. Versions tested: llguidance 1.9.1, outlines-core 0.2.14, XGrammar 0.2.9.\n\n## Try it\n\n```bash\ngit clone https://github.com/Flotrpy/sieve-df\ncd sieve-df\ncargo build --release\nexamples/quickstart.sh          # bundled schemas, built-in vocabulary, no downloads\n```\n\nEach bug comes with a replay command and a markdown issue draft. Feedback is very welcome, especially from anyone who maintains one of these engines."}, "x": [{"label": "1/5", "image": "01-hero.png", "text": "I built sieve-df: a fuzzer for the token masks of LLM structured-output engines. No model weights, just a tokenizer.json, random token walks and jsonschema-rs as the judge. Rust, MIT, free. llguidance, outlines-core, XGrammar, llama.cpp."}, {"label": "2/5", "image": "07-pipeline.png", "text": "How it works: walk every engine along the same token path. Where masks disagree, try to finish the output and validate it. A valid finish exists: the engine that blocked the token is too strict. None: the one that allowed it is too loose."}, {"label": "3/5", "image": "06-bug-card.png", "text": "One it found and shrank by itself: outlines-core 0.2.14 doesn't escape quotes in property names, so the mask accepts {\"a\"b\": true}, which isn't valid JSON. Every bug gets a minimal schema, a token path and a markdown issue draft."}, {"label": "4/5", "image": "02-findings-by-verdict.png", "text": "One run: 84 schemas, 1,175 walks, 1,612 raw findings. After shrinking and de-duplication that is 79 distinct bugs. Raw counts repeat the same cause, so don't read them as bug counts."}, {"label": "5/5", "image": null, "text": "Most of the work was making the fuzzer stop lying: floats the parser can't hold, XGrammar's strict_mode default, whitespace policy, a completion search that gave up too early. Write-up and code: github.com/Flotrpy/sieve-df"}], "bluesky": "I built sieve-df, a Rust fuzzer for the token masks of LLM structured-output engines (llguidance, outlines-core, XGrammar, llama.cpp). No model weights: a tokenizer.json, random walks and jsonschema-rs as the judge. github.com/Flotrpy/sieve-df", "linkedin": "I built a fuzzer for the part of LLM tooling that decides whether JSON output is valid: the token mask.\n\nStructured-output engines such as llguidance, outlines-core, XGrammar and llama.cpp's grammar sampler turn a JSON Schema into a mask applied at every decoding step. If the mask is wrong, the model either can't produce a valid document or produces an invalid one.\n\nsieve-df tests that without loading any model. It needs only a tokenizer.json, does random token walks over each engine's mask, and uses jsonschema-rs to judge finished outputs. When two engines disagree on a token, it tries to finish the output and validates it to decide which one is wrong. Each bug is shrunk to a minimal schema and token path and written up as a markdown issue draft.\n\nOne run produced 1,612 raw findings, which collapsed into 79 distinct minimized bugs. For example, outlines-core 0.2.14 does not escape quotes in property names, so its mask accepts output that isn't valid JSON.\n\nThe part I'd stress: most of the effort went into making the fuzzer honest. Floats the parser can't hold, a default in XGrammar that forbids additional properties, whitespace policy, and a search that gave up too early all produced confident false findings until I fixed them.\n\nLimits: the walks use a small synthetic vocabulary, it was a single run with no error bars, and nothing has been reported to the maintainers yet.\n\nRust, MIT licensed, free to run: https://github.com/Flotrpy/sieve-df\n\n#opensource #rust #llm #testing", "hn": {"title": "Show HN: sieve-df, a fuzzer for LLM structured-output token masks", "url": "https://github.com/Flotrpy/sieve-df", "comment": "I wanted to test whether structured-output engines (llguidance, outlines-core, XGrammar, llama.cpp's grammar sampler) compute the right token mask for a JSON Schema, without needing a model. sieve-df loads only a tokenizer.json, does random token walks over each engine's mask, and uses jsonschema-rs to judge finished outputs. When engines disagree on a token it tries to finish the output and validates it to decide who is wrong, then shrinks each bug to a minimal schema plus token path and writes a markdown issue draft.\n\nIn one run, 1,612 raw findings collapsed into 79 distinct bugs. Five are pinned by tests in the repo (for example, outlines-core 0.2.14 doesn't escape quotes in property names).\n\nCaveats: the walks use a small synthetic vocabulary, it was one run with no error bars, \"too loose\" verdicts rely on a random search, and I haven't reported anything upstream yet. Most of the work was making the fuzzer stop producing false findings; the write-up lists what fooled it. Feedback welcome, especially from the engine maintainers."}, "reddit": {"sub": "r/rust (check the sub's self-promotion rules first)", "title": "sieve-df: a Rust fuzzer for LLM structured-output engines (llguidance, outlines-core as linked crates)", "body": "I wrote a differential fuzzer for the token masks that structured-output engines compute from a JSON Schema. It links llguidance and outlines-core directly as crates, drives XGrammar and llama.cpp through a small Python subprocess that speaks JSON lines, and uses jsonschema-rs as the oracle for finished outputs. No model weights are needed, only a tokenizer.json.\n\nRust-specific bits that might interest people: engine panics are isolated with catch_unwind behind a Guarded wrapper and reported as findings, the cargo-fuzz targets get coverage feedback from the engines (and jsonschema), and a thread-with-timeout approach to an engine whose compile step can blow up taught me that abandoned threads keep burning CPU, so I now check the regex DFA size against a budget before compiling.\n\nOne run: 84 schemas, 1,175 walks, 1,612 raw findings, 79 distinct minimized bugs. The limits are in the README (small synthetic vocabulary, single run, nothing reported upstream yet).\n\nhttps://github.com/Flotrpy/sieve-df"}, "images": [{"file": "01-hero.png", "alt": "Title card for sieve-df, a fuzzer for LLM structured-output engines, with a table of 84 schemas, 1,175 walks, 1,612 raw findings and 79 minimized bugs split by engine (llguidance, outlines-core, xgrammar)."}, {"file": "02-findings-by-verdict.png", "alt": "Three bar panels, one per engine, counting findings by verdict. Invalid outputs: llguidance 0, outlines-core 154, xgrammar 40."}, {"file": "03-feature-heatmap.png", "alt": "Heatmap of findings per schema for nine JSON Schema features across the engines; darker blue means more findings."}, {"file": "04-shrinker.png", "alt": "Dot plot of schema size before and after minimization for the 14 bugs that shrank most; 79 bugs were minimized in total."}, {"file": "05-latency.png", "alt": "Dot plot of median and 95th-percentile mask computation time per engine on a log scale. Medians: llguidance 5.2 \u00b5s, outlines-core 0.4 \u00b5s, xgrammar 207 \u00b5s, llama.cpp 16.7 ms."}, {"file": "06-bug-card.png", "alt": "A minimal JSON Schema next to the output an engine's mask accepted, with the character the reference validator rejects underlined."}, {"file": "07-pipeline.png", "alt": "Six numbered steps: schemas, walks, oracles, arbitration, shrinker, report."}, {"file": "08-terminal.png", "alt": "Terminal output of a sieve-df run and shrink command with the per-engine result table."}, {"file": "square-hero.png", "alt": "Square version of the title card with the headline counts."}]};
+const DEFAULT_BASE = "https://raw.githubusercontent.com/Flotrpy/sieve-df/claude/affectionate-archimedes-6symzs/docs/images";
+const baseInput = document.getElementById("base");
+try { baseInput.value = localStorage.getItem("sieve-base") || DEFAULT_BASE; } catch (e) { baseInput.value = DEFAULT_BASE; }
+const sub = (t) => t.split("{{IMG}}").join(baseInput.value.replace(/\/+$/, ""));
+
+async function copyText(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e2) {}
+    document.body.removeChild(ta);
+  }
+  const old = btn.dataset.label || btn.textContent;
+  btn.dataset.label = old;
+  btn.textContent = ok ? "Copied" : "Press Ctrl/Cmd+C";
+  btn.classList.toggle("done", ok);
+  setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 1600);
+}
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v);
+  }
+  for (const kid of kids) e.append(kid);
+  return e;
+}
+
+// A copyable block: label, optional counter, button, and the text (re-evaluated at click time).
+function block(label, getText, opts = {}) {
+  const pre = el("pre", { class: "text" + (opts.short ? " short" : "") });
+  const meta = el("span", { class: "meta" });
+  const btn = el("button", { class: "btn", type: "button", text: opts.button || "Copy" });
+  const refresh = () => {
+    const t = getText();
+    pre.textContent = t;
+    if (opts.limit) { meta.textContent = `${t.length} / ${opts.limit}`; meta.classList.toggle("over", t.length > opts.limit); }
+    else meta.textContent = `${t.length.toLocaleString()} characters`;
+  };
+  btn.addEventListener("click", () => copyText(getText(), btn));
+  refresh();
+  const wrap = el("div", { class: "block" }, el("div", { class: "row" }, el("span", { class: "label", text: label }), el("span", {}, meta, document.createTextNode("  "), btn)), pre);
+  wrap.refresh = refresh;
+  return wrap;
+}
+
+const blocks = [];
+const reg = (b) => { blocks.push(b); return b; };
+
+function devPanel() {
+  const d = DATA.devto, p = el("section");
+  p.append(el("ol", { class: "steps" },
+    el("li", { text: "On dev.to choose Create Post, then paste the title and the tags." }),
+    el("li", { text: "Paste the body into the editor (Markdown). Images load from the base URL above." }),
+    el("li", { text: "Use the front-matter version instead if your editor is set to the v1 (front matter) mode." }),
+    el("li", { text: "Preview, then publish. Post the HN and X posts after it is live." })));
+  p.append(reg(block("Title", () => d.title, { short: true })));
+  p.append(reg(block("Tags (DEV allows four)", () => d.tags, { short: true })));
+  p.append(reg(block("Body (Markdown)", () => sub(d.body), { button: "Copy body" })));
+  p.append(reg(block("Everything with front matter", () => sub("---\n" + d.front + "\n---\n\n" + d.body), { button: "Copy with front matter" })));
+  return p;
+}
+
+function xPanel() {
+  const p = el("section");
+  p.append(el("p", { class: "note", text: "Post as a thread: paste each one as its own post and attach the named image. Counts are under 280." }));
+  DATA.x.forEach((t) => {
+    const meta = el("span", { class: "meta", text: `${t.text.length} / 280` });
+    if (t.text.length > 280) meta.classList.add("over");
+    const btn = el("button", { class: "btn", type: "button", text: "Copy" });
+    btn.addEventListener("click", () => copyText(t.text, btn));
+    const top = el("div", { class: "top" }, el("span", {}, el("strong", { text: t.label }), document.createTextNode("  "), t.image ? el("span", { class: "chip", text: "attach " + t.image }) : document.createTextNode("")), el("span", {}, meta, document.createTextNode("  "), btn));
+    p.append(el("div", { class: "tweet" }, top, el("p", { text: t.text })));
+  });
+  return p;
+}
+
+const simple = (label, text, limit, note) => () => {
+  const p = el("section");
+  if (note) p.append(el("p", { class: "note", text: note }));
+  p.append(reg(block(label, () => text, { limit })));
+  return p;
+};
+
+function hnPanel() {
+  const h = DATA.hn, p = el("section");
+  p.append(el("p", { class: "note", text: "Submit the title and URL, then add the first comment right away. Hacker News titles are limited to 80 characters." }));
+  p.append(reg(block("Title", () => h.title, { limit: 80, short: true })));
+  p.append(reg(block("URL", () => h.url, { short: true })));
+  p.append(reg(block("First comment", () => h.comment)));
+  return p;
+}
+
+function redditPanel() {
+  const r = DATA.reddit, p = el("section");
+  p.append(el("p", { class: "note", text: r.sub }));
+  p.append(reg(block("Title", () => r.title, { limit: 300, short: true })));
+  p.append(reg(block("Body", () => r.body)));
+  return p;
+}
+
+function imagesPanel() {
+  const p = el("section");
+  p.append(el("p", { class: "note", text: "Files live in docs/images/ (light) and docs/images/dark/. Vector SVG and PDF versions are in docs/images/vector/. Copy the alt text into each post's alt-text field." }));
+  const t = el("table"), thead = el("thead", {}, el("tr", {}, ...["File", "Alt text", ""].map((h) => el("th", { text: h })))), tb = el("tbody");
+  DATA.images.forEach((im) => {
+    const btn = el("button", { class: "btn ghost", type: "button", text: "Copy alt" });
+    btn.addEventListener("click", () => copyText(im.alt, btn));
+    const urlBtn = el("button", { class: "btn ghost", type: "button", text: "Copy URL" });
+    urlBtn.addEventListener("click", () => copyText(sub("{{IMG}}/" + im.file), urlBtn));
+    tb.append(el("tr", {}, el("td", {}, el("code", { text: im.file })), el("td", { text: im.alt }), el("td", {}, btn, document.createTextNode(" "), urlBtn)));
+  });
+  t.append(thead, tb); p.append(t);
+  return p;
+}
+
+const TABS = [
+  ["dev", "DEV Community", devPanel],
+  ["x", "X thread", xPanel],
+  ["bluesky", "Bluesky", simple("Post", DATA.bluesky, 300)],
+  ["linkedin", "LinkedIn", simple("Post", DATA.linkedin, 3000)],
+  ["hn", "Hacker News", hnPanel],
+  ["reddit", "Reddit", redditPanel],
+  ["images", "Images and alt text", imagesPanel],
+];
+const tabs = document.getElementById("tabs"), panels = document.getElementById("panels");
+TABS.forEach(([id, label, build]) => {
+  const b = el("button", { role: "tab", type: "button", id: "tab-" + id, "aria-controls": "panel-" + id, text: label });
+  b.addEventListener("click", () => show(id));
+  tabs.append(b);
+  const s = build(); s.id = "panel-" + id; s.setAttribute("role", "tabpanel"); s.hidden = true;
+  panels.append(s);
+});
+function show(id) {
+  if (!TABS.some((t) => t[0] === id)) id = "dev";
+  TABS.forEach(([t]) => {
+    document.getElementById("panel-" + t).hidden = t !== id;
+    document.getElementById("tab-" + t).setAttribute("aria-selected", String(t === id));
+  });
+  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+}
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+baseInput.addEventListener("input", () => {
+  try { localStorage.setItem("sieve-base", baseInput.value); } catch (e) {}
+  blocks.forEach((b) => b.refresh());
+});
+show(location.hash.slice(1) || "dev");
+</script>
+</body>
+</html>
