@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 — 2026-12-15
 
 - Tokenizer loading from `tokenizer.json` (byte-level and byte-fallback) and a built-in synthetic vocabulary.
 - Engines: llguidance and outlines-core (linked), XGrammar (JSON-lines subprocess bridge).
@@ -12,3 +12,5 @@
 - cargo-fuzz targets with coverage feedback from the linked engines.
 - Shrinker (schema reduction + ddmin on the token path), markdown issue drafts, engine x feature x tokenizer table.
 - CLI: `run`, `replay`, `shrink`, `report`, `bench`.
+- CI gates: `run --fail-on-findings` and `replay --expect reproduced|fixed` set the exit code.
+- Release workflow: tagged releases attach Linux, macOS and Windows binaries with SHA-256 files (untested on macOS and Windows until the first tag).

@@ -73,8 +73,8 @@ target/release/sieve-df run \
 
 | Command | Purpose |
 |---|---|
-| `sieve-df run` | fuzz: random walks (`--mode single\|differential\|both`) over the selected schemas; writes `findings.jsonl`, `findings/*.json`, `stats.json` |
-| `sieve-df replay <findings>` | re-run saved findings and report whether they still reproduce |
+| `sieve-df run` | fuzz: random walks (`--mode single\|differential\|both`) over the selected schemas; writes `findings.jsonl`, `findings/*.json`, `stats.json`. `--fail-on-findings` exits 1 if anything was found |
+| `sieve-df replay <findings>` | re-run saved findings and report whether they still reproduce. `--expect fixed` exits 1 if any still does (regression gate after an engine upgrade); `--expect reproduced` exits 1 if any is gone |
 | `sieve-df shrink <findings>` | reduce findings to a minimal schema + token path, deduplicated into unique bugs (`minimized.jsonl`) |
 | `sieve-df report --minimized …` | write one markdown issue draft per bug, `results.md/csv` and `index.md` |
 | `sieve-df bench` | compile and mask-computation latency per engine |
@@ -88,6 +88,19 @@ keys, bounds), `--filter`, `--limit`, `--shuffle`.
 
 `fuzz/` holds cargo-fuzz targets that feed mutated schemas and walks to the linked engines
 with libFuzzer's coverage feedback; see [fuzz/README.md](fuzz/README.md).
+
+## Using it in CI
+
+```bash
+# Fail the job when a fuzz run finds anything new
+sieve-df run --builtin --walks 20 --fail-on-findings --out out/run
+
+# After bumping an engine, check that the bugs in docs/findings.md stayed fixed
+sieve-df replay out/minimized.jsonl --expect fixed
+```
+
+Tagged releases attach prebuilt binaries for Linux, macOS and Windows (see the
+[releases page](https://github.com/Flotrpy/sieve-df/releases)).
 
 ## Documentation
 

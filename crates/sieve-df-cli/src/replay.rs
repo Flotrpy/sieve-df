@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use clap::Args;
+use clap::{Args, ValueEnum};
 use sieve_df_core::boundary::Weights;
 use sieve_df_core::completion::Steering;
 use sieve_df_core::guard::silence_panics;
@@ -12,6 +12,15 @@ use sieve_df_core::Finding;
 
 use crate::common;
 use crate::run::load_tokenizer;
+
+/// What a replay is expected to show; any other outcome makes the command fail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Expect {
+    /// Every finding must reproduce (the bugs are still there).
+    Reproduced,
+    /// No finding may reproduce (a regression gate: the bugs stay fixed).
+    Fixed,
+}
 
 #[derive(Args, Debug)]
 pub struct ReplayArgs {
@@ -23,6 +32,9 @@ pub struct ReplayArgs {
     pub tokenizer: String,
     #[arg(long)]
     pub eos: Option<String>,
+    /// Exit with status 1 unless every finding matches this expectation.
+    #[arg(long, value_enum)]
+    pub expect: Option<Expect>,
 }
 
 pub fn read_findings(path: &PathBuf) -> Result<Vec<Finding>> {
@@ -63,5 +75,9 @@ pub fn replay(args: ReplayArgs) -> Result<()> {
         }
     }
     println!("{ok} reproduced, {gone} not reproduced");
-    Ok(())
+    match args.expect {
+        Some(Expect::Reproduced) if gone > 0 => anyhow::bail!("{gone} finding(s) no longer reproduce"),
+        Some(Expect::Fixed) if ok > 0 => anyhow::bail!("{ok} finding(s) still reproduce"),
+        _ => Ok(()),
+    }
 }
