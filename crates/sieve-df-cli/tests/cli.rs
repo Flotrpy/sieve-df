@@ -157,3 +157,47 @@ fn bench_reports_latency_for_each_engine() {
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
     assert!(v["llguidance"]["mask_us_p50"].as_f64().unwrap() > 0.0);
 }
+
+#[test]
+fn replay_expect_gates_the_exit_code() {
+    let out = tmp("expect");
+    let bin = env!("CARGO_BIN_EXE_sieve-df");
+    let run = Command::new(bin)
+        .args(["run", "--engines", "outlines-core", "--walks", "40", "--schemas"])
+        .arg(examples().join("escaped_keys.json"))
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(run.status.success());
+    let jsonl = out.join("findings.jsonl");
+    // The bug is present, so "reproduced" passes and "fixed" fails.
+    let ok = Command::new(bin).args(["replay", "--expect", "reproduced"]).arg(&jsonl).output().unwrap();
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+    let bad = Command::new(bin).args(["replay", "--expect", "fixed"]).arg(&jsonl).output().unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("still reproduce"));
+}
+
+#[test]
+fn run_fail_on_findings_exits_nonzero_only_when_something_was_found() {
+    let bin = env!("CARGO_BIN_EXE_sieve-df");
+    let buggy = Command::new(bin)
+        .args(["run", "--engines", "outlines-core", "--walks", "40", "--fail-on-findings", "--schemas"])
+        .arg(examples().join("escaped_keys.json"))
+        .arg("--out")
+        .arg(tmp("gate-bad"))
+        .output()
+        .unwrap();
+    assert!(!buggy.status.success());
+    assert!(String::from_utf8_lossy(&buggy.stderr).contains("unique finding"));
+    // Without the flag the same run still exits 0.
+    let plain = Command::new(bin)
+        .args(["run", "--engines", "outlines-core", "--walks", "40", "--schemas"])
+        .arg(examples().join("escaped_keys.json"))
+        .arg("--out")
+        .arg(tmp("gate-plain"))
+        .output()
+        .unwrap();
+    assert!(plain.status.success());
+}

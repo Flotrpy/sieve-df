@@ -64,6 +64,9 @@ pub struct RunArgs {
     /// Output directory (findings.jsonl and findings/*.json are written here).
     #[arg(long, default_value = "out")]
     pub out: PathBuf,
+    /// Exit with status 1 when at least one finding was recorded (for CI gates).
+    #[arg(long)]
+    pub fail_on_findings: bool,
 }
 
 pub fn load_tokenizer(spec: &str, eos: Option<&str>) -> Result<Tokenizer> {
@@ -232,6 +235,9 @@ pub fn run(args: RunArgs) -> Result<()> {
             k("too_strict"),
             k("too_loose")
         );
+    }
+    if args.fail_on_findings && !rec.seen.is_empty() {
+        anyhow::bail!("{} unique finding(s) recorded in {}", rec.seen.len(), args.out.join("findings.jsonl").display());
     }
     Ok(())
 }
