@@ -2,6 +2,8 @@
 
 # sieve-df
 
+[![Spark](https://spark.entire.vc/badges/flotrpy-sieve-df/spark.svg?style=flat&theme=orange&metric=none)](https://spark.entire.vc/tools/flotrpy-sieve-df?utm_source=github&utm_medium=readme&utm_campaign=badge&utm_content=flat-orange-none)
+
 **Coverage-guided differential fuzzer for LLM structured-output engines**
 
 [![CI](https://github.com/Flotrpy/sieve-df/actions/workflows/ci.yml/badge.svg)](https://github.com/Flotrpy/sieve-df/actions/workflows/ci.yml)
